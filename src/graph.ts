@@ -5,6 +5,7 @@ import type { NodeStatus, Vault } from "./types";
 import { statusOf } from "./progress";
 import { starLayout, type StarLayout } from "./starLayout";
 import { Sky } from "./sky";
+import { Camera } from "./camera";
 
 cytoscape.use(dagre);
 
@@ -101,6 +102,7 @@ export class MapView {
   cy: Core;
   sky: Sky;
   mode: MapMode;
+  camera!: Camera;
   onSelect: (id: string | null) => void = () => {};
   private layout: StarLayout | null = null;
 
@@ -115,7 +117,6 @@ export class MapView {
 
     this.cy = cytoscape({
       container: cyDiv,
-      wheelSensitivity: 0.6,
       minZoom: 0.08,
       maxZoom: 3,
       boxSelectionEnabled: false,
@@ -131,22 +132,14 @@ export class MapView {
       if (e.target === this.cy) this.zoomBy(1.6, e.renderedPosition);
       else this.focus(e.target.id());
     });
+    this.camera = new Camera(this.cy, cyDiv);
     this.controls(container);
     this.keys();
   }
 
   /** Плавный зум вокруг точки (по умолчанию — центр экрана). */
   zoomBy(k: number, at?: { x: number; y: number }) {
-    const cy = this.cy;
-    const p = at ?? { x: cy.width() / 2, y: cy.height() / 2 };
-    const z = Math.min(cy.maxZoom(), Math.max(cy.minZoom(), cy.zoom() * k));
-    cy.stop();
-    cy.animate({ zoom: { level: z, renderedPosition: p } }, { duration: 180, easing: "ease-out" });
-  }
-
-  panBy(dx: number, dy: number) {
-    this.cy.stop();
-    this.cy.animate({ panBy: { x: dx, y: dy } }, { duration: 140, easing: "ease-out" });
+    this.camera.zoomBy(k, at);
   }
 
   private controls(container: HTMLElement) {
@@ -155,31 +148,36 @@ export class MapView {
     box.innerHTML = `<button title="+" data-z="in">+</button><button title="−" data-z="out">−</button><button title="0" data-z="fit">⤢</button>`;
     box.addEventListener("click", (e) => {
       const z = (e.target as HTMLElement).dataset.z;
-      if (z === "in") this.zoomBy(1.4);
-      if (z === "out") this.zoomBy(1 / 1.4);
+      if (z === "in") this.zoomBy(1.8);
+      if (z === "out") this.zoomBy(1 / 1.8);
       if (z === "fit") this.fit(true);
     });
     container.appendChild(box);
   }
 
-  /** Клавиатура: стрелки/WASD — сдвиг, +/− — зум, 0/Home — вписать. Не мешает вводу текста. */
+  /** Клавиатура: держи стрелки/WASD — карта едет с разгоном (Shift — быстрее), +/− — зум, 0/Home — вписать. */
   private keys() {
+    const dir: Record<string, "left" | "right" | "up" | "down"> = {
+      arrowleft: "left", a: "left", arrowright: "right", d: "right", arrowup: "up", w: "up", arrowdown: "down", s: "down",
+      ф: "left", в: "right", ц: "up", ы: "down", // та же раскладка WASD на русской клавиатуре
+    };
+    const blocked = (e: KeyboardEvent) =>
+      (e.target as HTMLElement).closest("input, textarea, select, [contenteditable]") || document.querySelector(".modal") || !this.cy.container()?.offsetParent;
     window.addEventListener("keydown", (e) => {
-      const t = e.target as HTMLElement;
-      if (t.closest("input, textarea, select, [contenteditable]") || document.querySelector(".modal")) return;
-      if (!this.cy.container()?.offsetParent) return; // карта скрыта
-      const step = e.shiftKey ? 300 : 120;
+      if (blocked(e) || e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key.toLowerCase();
-      if (k === "arrowleft" || k === "a") this.panBy(step, 0);
-      else if (k === "arrowright" || k === "d") this.panBy(-step, 0);
-      else if (k === "arrowup" || k === "w") this.panBy(0, step);
-      else if (k === "arrowdown" || k === "s") this.panBy(0, -step);
-      else if (k === "+" || k === "=") this.zoomBy(1.3);
-      else if (k === "-" || k === "_") this.zoomBy(1 / 1.3);
+      if (dir[k]) this.camera.key(dir[k], true, e.shiftKey);
+      else if (k === "+" || k === "=") this.zoomBy(1.6);
+      else if (k === "-" || k === "_") this.zoomBy(1 / 1.6);
       else if (k === "0" || k === "home") this.fit(true);
       else return;
       e.preventDefault();
     });
+    window.addEventListener("keyup", (e) => {
+      const k = e.key.toLowerCase();
+      if (dir[k]) this.camera.key(dir[k], false, e.shiftKey);
+    });
+    window.addEventListener("blur", () => this.camera.stop());
   }
 
   setMode(m: MapMode) {
@@ -238,6 +236,7 @@ export class MapView {
     if (keepView) {
       this.cy.pan(pan);
       this.cy.zoom(zoom);
+      this.camera.syncZoom();
     } else this.fit();
     if (selected) this.cy.$id(selected).select();
     this.sky.draw();
@@ -245,9 +244,13 @@ export class MapView {
 
   fit(animate = false) {
     if (!this.cy.nodes().length) return;
-    if (!animate) return void this.cy.fit(undefined, 60);
+    if (!animate) {
+      this.cy.fit(undefined, 60);
+      return this.camera.syncZoom();
+    }
+    this.camera.stop();
     this.cy.stop();
-    this.cy.animate({ fit: { eles: this.cy.elements(), padding: 60 } }, { duration: 300, easing: "ease-in-out" });
+    this.cy.animate({ fit: { eles: this.cy.elements(), padding: 60 } }, { duration: 550, easing: "ease-in-out-cubic", complete: () => this.camera.syncZoom() });
   }
 
   focus(id: string) {
@@ -255,8 +258,9 @@ export class MapView {
     if (!n.length) return;
     this.cy.$(":selected").unselect();
     n.select();
+    this.camera.stop();
     this.cy.stop();
-    this.cy.animate({ center: { eles: n }, zoom: Math.max(this.cy.zoom(), 1) }, { duration: 400, easing: "ease-in-out" });
+    this.cy.animate({ center: { eles: n }, zoom: Math.max(this.cy.zoom(), 1) }, { duration: 600, easing: "ease-in-out-cubic", complete: () => this.camera.syncZoom() });
   }
 
   /** Подсветка просевших узлов после проваленного теста. */
