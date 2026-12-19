@@ -70,7 +70,7 @@ cd mcp-server && npm install
 
 Можно и без него: в релизе лежат `.exe`/`.msi` для Windows и `.AppImage`/`.deb`/`.rpm` для Linux.
 
-Выпуск новой версии: поднять `version` в `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` и запушить тег `vX.Y.Z` — Actions соберут и опубликуют релиз.
+Выпуск новой версии: поднять `version` в `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` и запушить в main — Actions увидят новую версию, соберут и опубликуют релиз `vX.Y.Z`.
 
 ## Разработка
 

@@ -1,12 +1,12 @@
 name: build
 
-# Каждый пуш — сборка под Windows и Linux (артефакты в Actions).
-# Тег v* — публичный релиз: установщики приложения + маленький wissensbaum-installer,
-# который сам тянет последний релиз.
+# Каждый пуш в main — сборка под Windows и Linux.
+# Если версии из src-tauri/tauri.conf.json ещё нет в релизах — публикуется релиз vX.Y.Z
+# с установщиками приложения и маленьким wissensbaum-installer, который сам тянет последний релиз.
+# Иначе сборки просто кладутся в артефакты Actions.
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
@@ -14,7 +14,28 @@ permissions:
   contents: write
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      release: ${{ steps.v.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER=$(jq -r .version src-tauri/tauri.conf.json)
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" != "pull_request" ] && [ "${{ github.ref }}" = "refs/heads/main" ] \
+             && ! gh release view "v$VER" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    needs: check
     strategy:
       fail-fast: false
       matrix:
@@ -59,11 +80,11 @@ jobs:
           mkdir -p out && cp installer/target/release/${{ matrix.installer }} out/${{ matrix.asset }}
 
       - name: Build app
-        if: "!startsWith(github.ref, 'refs/tags/')"
+        if: needs.check.outputs.release != 'true'
         run: npx tauri build
 
       - name: Upload bundles
-        if: "!startsWith(github.ref, 'refs/tags/')"
+        if: needs.check.outputs.release != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: wissensbaum-${{ matrix.name }}
@@ -77,21 +98,22 @@ jobs:
           if-no-files-found: ignore
 
       - name: Release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: needs.check.outputs.release == 'true'
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: Wissensbaum ${{ github.ref_name }}
+          tagName: v${{ needs.check.outputs.version }}
+          releaseName: Wissensbaum v${{ needs.check.outputs.version }}
+          releaseCommitish: ${{ github.sha }}
           releaseBody: |
-            Проще всего: скачай **wissensbaum-installer** под свою систему и запусти — он сам поставит последнюю версию, а при повторном запуске обновит.
+            Проще всего: скачай **wissensbaum-installer** под свою систему и запусти. Он сам поставит последнюю версию, а при повторном запуске обновит.
             Или бери установщик напрямую: `.exe`/`.msi` для Windows, `.AppImage`/`.deb`/`.rpm` для Linux.
           releaseDraft: false
 
       - name: Attach installer to release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: needs.check.outputs.release == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${{ github.ref_name }}" "out/${{ matrix.asset }}" --clobber --repo "${{ github.repository }}"
+        run: gh release upload "v${{ needs.check.outputs.version }}" "out/${{ matrix.asset }}" --clobber --repo "${{ github.repository }}"
