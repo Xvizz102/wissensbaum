@@ -59,7 +59,18 @@ cd mcp-server && npm install
 
 ## Установка
 
-Готовые сборки — во вкладке **Actions** (артефакты каждого пуша) или в **Releases** (теги `v*`): `.exe`/`.msi` для Windows, `.deb`/`.AppImage`/`.rpm` для Linux.
+Самый простой путь — **wissensbaum-installer** из [последнего релиза](https://github.com/Xvizz102/wissensbaum/releases/latest). Он сам скачивает свежую версию под твою систему и ставит её. Запустишь ещё раз — обновит.
+
+- **Windows:** скачай `wissensbaum-installer-windows.exe` и запусти. Он скачает и откроет обычный установщик, после этого Wissensbaum появится в меню «Пуск». SmartScreen может предупредить, что программа без подписи: «Подробнее → Выполнить в любом случае».
+- **Linux:** скачай `wissensbaum-installer-linux`, затем
+  ```bash
+  chmod +x wissensbaum-installer-linux && ./wissensbaum-installer-linux
+  ```
+  Ставит AppImage в `~/.local/share/wissensbaum`, ярлык в меню и команду `wissensbaum`. Удалить: `./wissensbaum-installer-linux --uninstall`.
+
+Можно и без него: в релизе лежат `.exe`/`.msi` для Windows и `.AppImage`/`.deb`/`.rpm` для Linux.
+
+Выпуск новой версии: поднять `version` в `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` и запушить тег `vX.Y.Z` — Actions соберут и опубликуют релиз.
 
 ## Разработка
 
@@ -84,6 +95,7 @@ src/
   ui/              чат, карточка узла, тест, список, настройки
 src-tauri/         Rust: файлы, HTTP к ИИ без CORS
 mcp-server/        MCP-коннектор для агентов
+installer/         установщик-обновлялка из GitHub Releases
 ```
 
 Формат карты — один JSON (`Vault` в `src/types.ts`). ИИ меняет его операциями `add_subject`, `upsert_node`, `add_edge`, `remove_edge`, `upsert_test`, одинаковыми для чата и MCP.

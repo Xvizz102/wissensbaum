@@ -5,3 +5,4 @@ src-tauri/gen
 mcp-server/node_modules
 *.log
 .DS_Store
+installer/target
