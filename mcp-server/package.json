@@ -1,0 +1,11 @@
+{
+  "name": "wissensbaum-mcp",
+  "version": "0.1.0",
+  "description": "MCP-коннектор: даёт агенту (Claude, GPT и др.) строить карту знаний Wissensbaum",
+  "type": "module",
+  "bin": { "wissensbaum-mcp": "index.mjs" },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.20.0",
+    "zod": "^3.25.0"
+  }
+}

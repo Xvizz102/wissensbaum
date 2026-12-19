@@ -1,0 +1,134 @@
+// Модель данных «хранилища» (vault). Всё лежит в одном JSON-файле,
+// чтобы его могли читать и писать и приложение, и MCP-сервер, и человек руками.
+
+export type NodeKind = "chapter" | "topic";
+
+/** Состояние узла в дереве прокачки. Вычисляется, кроме mastered-полей. */
+export type NodeStatus =
+  | "locked" // не пройдены пререквизиты
+  | "available" // можно начинать
+  | "weak" // провален тест: просевшая тема
+  | "mastered" // закрыта комплексным тестом
+  | "rusty"; // закрыта, но пора повторить
+
+export interface Subject {
+  id: string;
+  title: string;
+  color: string;
+}
+
+export interface KNode {
+  id: string;
+  subjectId: string;
+  /** Глава, к которой относится тема (или родительская тема при ветвлении). */
+  parentId?: string;
+  kind: NodeKind;
+  title: string;
+  summary: string;
+  /** Конспект в Markdown, пишет ИИ или человек. */
+  content: string;
+  keywords: string[];
+  /** Откуда взято: имя файла, страница. */
+  sources: string[];
+  /** Прогресс */
+  masteredAt?: string;
+  reviewIntervalDays?: number;
+  weak?: boolean;
+}
+
+/**
+ * prereq — пререквизит: в тексте ссылка на ранее пройденное («wie bereits bekannt»,
+ *          «vgl. Kapitel 3»). Запирает узел `to`, пока `from` не закрыт.
+ * link   — межпредметная/боковая связь («mithilfe von», «verwendet»). Ничего не запирает.
+ */
+export type EdgeType = "prereq" | "link";
+
+export interface KEdge {
+  id: string;
+  from: string;
+  to: string;
+  type: EdgeType;
+  /** Предложение из материала, на основании которого создана связь. */
+  evidence?: string;
+  keyword?: string;
+}
+
+/** Векторы проверки: тест обязан бить по теме с разных сторон. */
+export type TestVector = "recall" | "apply" | "find_error" | "explain" | "transfer";
+
+export interface Question {
+  id: string;
+  vector: TestVector;
+  prompt: string;
+  kind: "open" | "choice";
+  options?: string[];
+  /** Для choice — индекс верного варианта; для open — эталонный ответ. */
+  answer: string | number;
+  rubric?: string;
+  /** Какие узлы проверяет вопрос. При ошибке подсвечиваются именно они. */
+  targetNodeIds: string[];
+}
+
+export interface Test {
+  id: string;
+  nodeId: string;
+  scope: "topic" | "chapter";
+  passThreshold: number; // 0..1
+  questions: Question[];
+}
+
+export interface Attempt {
+  id: string;
+  testId: string;
+  at: string;
+  score: number;
+  passed: boolean;
+  results: { questionId: string; correct: boolean; feedback?: string }[];
+  weakNodeIds: string[];
+}
+
+export interface ChatMessage {
+  role: "user" | "assistant" | "system";
+  content: string;
+  at: string;
+}
+
+export interface Vault {
+  version: 1;
+  subjects: Subject[];
+  nodes: KNode[];
+  edges: KEdge[];
+  tests: Test[];
+  attempts: Attempt[];
+  chat: ChatMessage[];
+}
+
+export type ProviderKind = "anthropic" | "openai" | "none";
+
+export interface Settings {
+  lang: "ru" | "de" | "en";
+  provider: ProviderKind;
+  anthropic: { apiKey: string; model: string };
+  openai: { apiKey: string; model: string; baseUrl: string };
+  /** Через сколько дней закрытая тема впервые «ржавеет». */
+  firstReviewDays: number;
+}
+
+/** Операции, которыми ИИ (через чат или MCP) меняет карту. */
+export type Op =
+  | { op: "add_subject"; id: string; title: string; color?: string }
+  | {
+      op: "upsert_node";
+      id: string;
+      subjectId: string;
+      parentId?: string;
+      kind: NodeKind;
+      title: string;
+      summary?: string;
+      content?: string;
+      keywords?: string[];
+      sources?: string[];
+    }
+  | { op: "add_edge"; from: string; to: string; type: EdgeType; evidence?: string; keyword?: string }
+  | { op: "remove_edge"; from: string; to: string }
+  | { op: "upsert_test"; test: Test };
