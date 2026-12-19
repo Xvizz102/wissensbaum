@@ -16,7 +16,7 @@ const ru: Dict = {
   clear: "Очистить карту", demo: "Загрузить пример", export: "Экспорт JSON", mcp_title: "Подключить агента (MCP)",
   search: "Поиск по темам…", empty_node: "Выбери узел на карте", grading: "Проверяю…",
   v_recall: "вспомнить", v_apply: "применить", v_find_error: "найти ошибку", v_explain: "объяснить", v_transfer: "перенести",
-  prereq: "пререквизит", link: "связь", reload_ext: "Карта обновлена извне (MCP)", fit: "Вписать",
+  prereq: "пререквизит", link: "связь", reload_ext: "Карта обновлена извне (MCP)", fit: "Вписать", tree_view: "Дерево", star_view: "Звёздная карта",
 };
 
 const de: Dict = {
@@ -35,7 +35,7 @@ const de: Dict = {
   vault: "Kartendatei", save: "Speichern", clear: "Karte leeren", demo: "Beispiel laden", export: "JSON exportieren",
   mcp_title: "Agent verbinden (MCP)", search: "Themen suchen…", empty_node: "Knoten auf der Karte wählen", grading: "Prüfe…",
   v_recall: "erinnern", v_apply: "anwenden", v_find_error: "Fehler finden", v_explain: "erklären", v_transfer: "übertragen",
-  prereq: "Voraussetzung", link: "Verbindung", reload_ext: "Karte extern aktualisiert (MCP)", fit: "Einpassen",
+  prereq: "Voraussetzung", link: "Verbindung", reload_ext: "Karte extern aktualisiert (MCP)", fit: "Einpassen", tree_view: "Baum", star_view: "Sternkarte",
 };
 
 const en: Dict = {
@@ -54,7 +54,7 @@ const en: Dict = {
   vault: "Map file", save: "Save", clear: "Clear map", demo: "Load example", export: "Export JSON",
   mcp_title: "Connect an agent (MCP)", search: "Search topics…", empty_node: "Pick a node on the map", grading: "Grading…",
   v_recall: "recall", v_apply: "apply", v_find_error: "find the error", v_explain: "explain", v_transfer: "transfer",
-  prereq: "prerequisite", link: "link", reload_ext: "Map updated externally (MCP)", fit: "Fit",
+  prereq: "prerequisite", link: "link", reload_ext: "Map updated externally (MCP)", fit: "Fit", tree_view: "Tree", star_view: "Star map",
 };
 
 const dicts = { ru, de, en };

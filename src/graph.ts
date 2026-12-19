@@ -1,114 +1,189 @@
-import cytoscape, { type Core } from "cytoscape";
+import cytoscape, { type Core, type StylesheetJson } from "cytoscape";
 // @ts-expect-error — у плагина нет типов
 import dagre from "cytoscape-dagre";
 import type { NodeStatus, Vault } from "./types";
 import { statusOf } from "./progress";
+import { starLayout, type StarLayout } from "./starLayout";
+import { Sky } from "./sky";
 
 cytoscape.use(dagre);
 
-const STATUS_FILL: Record<NodeStatus, string> = {
+export type MapMode = "stars" | "tree";
+
+const TREE_FILL: Record<NodeStatus, string> = {
   locked: "#23262f",
   available: "#2b3350",
   weak: "#5a1f2b",
   mastered: "#c9a227",
   rusty: "#8a5a2b",
 };
-const STATUS_ICON: Record<NodeStatus, string> = {
-  locked: "🔒 ",
-  available: "",
-  weak: "⚠ ",
-  mastered: "★ ",
-  rusty: "⟳ ",
+const TREE_ICON: Record<NodeStatus, string> = { locked: "🔒 ", available: "", weak: "⚠ ", mastered: "★ ", rusty: "⟳ " };
+
+/** Цвет ядра звезды: закрытые горят золотом, запертые еле видны. */
+const STAR_CORE: Record<NodeStatus, string> = {
+  locked: "#5a6178",
+  available: "#eef1ff",
+  weak: "#ff5c7a",
+  mastered: "#ffe28a",
+  rusty: "#d08a4a",
 };
+
+const common: StylesheetJson = [
+  { selector: "node:selected", style: { "border-width": 3, "border-color": "#ffffff" } },
+  { selector: "node.dim", style: { opacity: 0.15 } },
+  { selector: "edge.dim", style: { opacity: 0.04 } },
+];
+
+const STARS: StylesheetJson = [
+  {
+    selector: "node",
+    style: {
+      shape: "ellipse",
+      width: 16,
+      height: 16,
+      "background-color": "data(core)",
+      "border-width": 0,
+      "underlay-color": "data(glow)",
+      "underlay-padding": 9,
+      "underlay-opacity": 0.35,
+      "underlay-shape": "ellipse",
+      label: "data(title)",
+      color: "#cfd5ea",
+      "font-size": 11,
+      "font-family": "Inter, system-ui, sans-serif",
+      "text-valign": "bottom",
+      "text-margin-y": 8,
+      "text-wrap": "wrap",
+      "text-max-width": "130px",
+      "text-outline-color": "#07080d",
+      "text-outline-width": 2,
+      "text-outline-opacity": 0.8,
+      "min-zoomed-font-size": 7,
+    },
+  },
+  { selector: 'node[kind="chapter"]', style: { width: 30, height: 30, "underlay-padding": 18, "font-size": 14, "font-weight": "bold", color: "#ffffff" } },
+  { selector: 'node[status="mastered"]', style: { "underlay-opacity": 0.55, "underlay-padding": 14 } },
+  { selector: 'node[status="mastered"][kind="chapter"]', style: { "underlay-padding": 26 } },
+  { selector: 'node[status="locked"]', style: { width: 11, height: 11, "underlay-opacity": 0.12, color: "#7a8098", "font-size": 10 } },
+  { selector: 'node[status="locked"][kind="chapter"]', style: { width: 18, height: 18 } },
+  { selector: 'node[status="weak"]', style: { "underlay-color": "#ff5c7a", "underlay-opacity": 0.5 } },
+  { selector: "node.flash", style: { "underlay-color": "#ff5c7a", "underlay-opacity": 0.9, "underlay-padding": 30 } },
+  // Линии созвездий: ствол-ветка — тонкие и тусклые, как на звёздном атласе.
+  { selector: 'edge[type="tree"]', style: { width: 1.2, "line-color": "data(color)", opacity: 0.35, "curve-style": "straight" } },
+  { selector: 'edge[type="tree"][lit]', style: { opacity: 0.8, width: 1.6 } },
+  { selector: 'edge[type="prereq"]', style: { width: 1.5, "line-color": "#c9d1ff", opacity: 0.7, "curve-style": "straight", "target-arrow-shape": "triangle", "target-arrow-color": "#c9d1ff", "arrow-scale": 0.6 } },
+  { selector: 'edge[type="link"]', style: { width: 1.2, "line-color": "#ffb86b", "line-style": "dashed", "line-dash-pattern": [6, 6], opacity: 0.55, "curve-style": "unbundled-bezier", "control-point-distances": [120], "target-arrow-shape": "triangle", "target-arrow-color": "#ffb86b", "arrow-scale": 0.6 } },
+  ...common,
+];
+
+const TREE: StylesheetJson = [
+  {
+    selector: "node",
+    style: {
+      label: "data(label)", "text-wrap": "wrap", "text-max-width": "150px", "text-valign": "center", "text-halign": "center",
+      color: "#e8eaf2", "font-size": 12, "font-family": "Inter, system-ui, sans-serif", width: 170, height: 54, shape: "round-rectangle",
+      "background-color": "data(fill)", "border-width": 2, "border-color": "data(color)",
+    },
+  },
+  { selector: 'node[kind="chapter"]', style: { width: 200, height: 64, "font-size": 14, "font-weight": "bold", "border-width": 4, shape: "cut-rectangle" } },
+  { selector: 'node[status="locked"]', style: { color: "#7d8291", "border-style": "dashed" } },
+  { selector: 'node[status="mastered"]', style: { color: "#1b1606" } },
+  { selector: 'node[status="weak"]', style: { "border-color": "#ff5c7a", "border-width": 4 } },
+  { selector: "node.flash", style: { "border-color": "#ff5c7a", "border-width": 7 } },
+  { selector: "edge", style: { width: 2, "curve-style": "bezier", "target-arrow-shape": "triangle", "arrow-scale": 0.9 } },
+  { selector: 'edge[type="tree"]', style: { "line-color": "#4a4f61", "target-arrow-shape": "none", "curve-style": "taxi", "taxi-direction": "rightward" } },
+  { selector: 'edge[type="prereq"]', style: { "line-color": "#9aa7ff", "target-arrow-color": "#9aa7ff", width: 2.5 } },
+  { selector: 'edge[type="link"]', style: { "line-color": "#ffb86b", "target-arrow-color": "#ffb86b", "line-style": "dashed", width: 1.5, "curve-style": "unbundled-bezier", "control-point-distances": [60] } },
+  ...common,
+];
 
 export class MapView {
   cy: Core;
+  sky: Sky;
+  mode: MapMode;
   onSelect: (id: string | null) => void = () => {};
+  private layout: StarLayout | null = null;
 
-  constructor(container: HTMLElement) {
-    this.cy = cytoscape({
-      container,
-      wheelSensitivity: 0.25,
-      minZoom: 0.15,
-      maxZoom: 2.5,
-      style: [
-        {
-          selector: "node",
-          style: {
-            label: "data(label)",
-            "text-wrap": "wrap",
-            "text-max-width": "150px",
-            "text-valign": "center",
-            "text-halign": "center",
-            color: "#e8eaf2",
-            "font-size": 12,
-            "font-family": "Inter, system-ui, sans-serif",
-            width: 170,
-            height: 54,
-            shape: "round-rectangle",
-            "background-color": "data(fill)",
-            "border-width": 2,
-            "border-color": "data(color)",
-          },
-        },
-        { selector: 'node[kind="chapter"]', style: { width: 200, height: 64, "font-size": 14, "font-weight": "bold", "border-width": 4, shape: "cut-rectangle" } },
-        { selector: 'node[status="locked"]', style: { color: "#7d8291", "border-style": "dashed" } },
-        { selector: 'node[status="mastered"]', style: { color: "#1b1606" } },
-        { selector: 'node[status="weak"]', style: { "border-color": "#ff5c7a", "border-width": 4 } },
-        { selector: "node:selected", style: { "overlay-color": "#ffffff", "overlay-opacity": 0.12, "border-width": 5 } },
-        { selector: "node.flash", style: { "border-color": "#ff5c7a", "border-width": 7 } },
-        { selector: "node.dim", style: { opacity: 0.18 } },
-        {
-          selector: "edge",
-          style: { width: 2, "curve-style": "bezier", "target-arrow-shape": "triangle", "arrow-scale": 0.9 },
-        },
-        { selector: 'edge[type="tree"]', style: { "line-color": "#4a4f61", "target-arrow-color": "#4a4f61", "target-arrow-shape": "none", "curve-style": "taxi", "taxi-direction": "rightward" } },
-        { selector: 'edge[type="prereq"]', style: { "line-color": "#9aa7ff", "target-arrow-color": "#9aa7ff", width: 2.5 } },
-        { selector: 'edge[type="link"]', style: { "line-color": "#ffb86b", "target-arrow-color": "#ffb86b", "line-style": "dashed", width: 1.5, "curve-style": "unbundled-bezier", "control-point-distances": [60] } },
-        { selector: "edge.dim", style: { opacity: 0.08 } },
-      ],
-    });
+  constructor(container: HTMLElement, mode: MapMode = "stars") {
+    this.mode = mode;
+    container.style.position = "relative";
+    const skyCanvas = document.createElement("canvas");
+    skyCanvas.className = "sky";
+    const cyDiv = document.createElement("div");
+    cyDiv.className = "cy";
+    container.append(skyCanvas, cyDiv);
+
+    this.cy = cytoscape({ container: cyDiv, wheelSensitivity: 0.25, minZoom: 0.08, maxZoom: 3, style: mode === "stars" ? STARS : TREE });
+    this.sky = new Sky(skyCanvas, this.cy);
+    this.sky.enabled = mode === "stars";
     this.cy.on("tap", "node", (e) => this.onSelect(e.target.id()));
     this.cy.on("tap", (e) => e.target === this.cy && this.onSelect(null));
+    this.pulse();
+  }
+
+  setMode(m: MapMode) {
+    this.mode = m;
+    this.cy.style(m === "stars" ? STARS : TREE);
+    this.sky.enabled = m === "stars";
+    this.cy.elements().remove(); // следующий render заново разложит и впишет
   }
 
   render(v: Vault, subjectFilter: string | null, selected: string | null) {
     const now = Date.now();
-    const color = (sid: string) => v.subjects.find((s) => s.id === sid)?.color ?? "#888";
+    const subj = (sid: string) => v.subjects.find((s) => s.id === sid);
     const nodes = v.nodes.filter((n) => !subjectFilter || n.subjectId === subjectFilter);
     const ids = new Set(nodes.map((n) => n.id));
+    const statuses = new Map(nodes.map((n) => [n.id, statusOf(v, n, now)]));
     const els: cytoscape.ElementDefinition[] = [];
+
     for (const n of nodes) {
-      const st = statusOf(v, n, now);
-      els.push({ group: "nodes", data: { id: n.id, label: STATUS_ICON[st] + n.title, kind: n.kind, status: st, fill: STATUS_FILL[st], color: color(n.subjectId) } });
+      const st = statuses.get(n.id)!;
+      const color = subj(n.subjectId)?.color ?? "#888";
+      els.push({
+        group: "nodes",
+        data: {
+          id: n.id, title: n.title, label: TREE_ICON[st] + n.title, kind: n.kind, status: st,
+          fill: TREE_FILL[st], color,
+          core: st === "available" ? mix(color, "#ffffff", 0.55) : STAR_CORE[st],
+          glow: st === "mastered" ? "#ffd34d" : st === "rusty" ? "#c07a3a" : color,
+        },
+      });
     }
     for (const n of nodes)
-      if (n.parentId && ids.has(n.parentId))
-        els.push({ group: "edges", data: { id: `tree:${n.id}`, source: n.parentId, target: n.id, type: "tree" } });
+      if (n.parentId && ids.has(n.parentId)) {
+        const lit = statuses.get(n.parentId) === "mastered" && statuses.get(n.id) === "mastered";
+        els.push({ group: "edges", data: { id: `tree:${n.id}`, source: n.parentId, target: n.id, type: "tree", color: subj(n.subjectId)?.color ?? "#888", ...(lit ? { lit: 1 } : {}) } });
+      }
     for (const e of v.edges)
-      if (ids.has(e.from) && ids.has(e.to))
-        els.push({ group: "edges", data: { id: e.id, source: e.from, target: e.to, type: e.type } });
+      if (ids.has(e.from) && ids.has(e.to)) els.push({ group: "edges", data: { id: e.id, source: e.from, target: e.to, type: e.type } });
 
+    const keepView = this.cy.nodes().length > 0 && this.cy.nodes().length === nodes.length;
     const pan = this.cy.pan();
     const zoom = this.cy.zoom();
-    const hadEls = this.cy.nodes().length > 0 && this.cy.nodes().length === nodes.length;
     this.cy.elements().remove();
     this.cy.add(els);
-    // Раскладка как у дерева достижений: слева направо, межпредметные связи в раскладке не участвуют.
-    this.cy
-      .elements()
-      .not('edge[type="link"]')
-      .layout({ name: "dagre", rankDir: "LR", nodeSep: 28, rankSep: 70, animate: false } as cytoscape.LayoutOptions)
-      .run();
-    if (hadEls) {
+
+    if (this.mode === "stars") {
+      this.layout = starLayout(nodes, v.subjects);
+      this.cy.nodes().positions((n) => this.layout!.pos.get(n.id()) ?? { x: 0, y: 0 });
+      this.sky.setNebulae(
+        [...this.layout.centers].map(([id, c]) => ({ ...c, color: subj(id)?.color ?? "#888", title: subj(id)?.title ?? id })),
+      );
+    } else {
+      this.sky.setNebulae([]);
+      this.cy.elements().not('edge[type="link"]')
+        .layout({ name: "dagre", rankDir: "LR", nodeSep: 28, rankSep: 70, animate: false } as cytoscape.LayoutOptions).run();
+    }
+    if (keepView) {
       this.cy.pan(pan);
       this.cy.zoom(zoom);
-    } else this.cy.fit(undefined, 40);
+    } else this.fit();
     if (selected) this.cy.$id(selected).select();
+    this.sky.draw();
   }
 
   fit() {
-    this.cy.fit(undefined, 40);
+    this.cy.fit(undefined, 60);
   }
 
   focus(id: string) {
@@ -116,7 +191,7 @@ export class MapView {
     if (!n.length) return;
     this.cy.$(":selected").unselect();
     n.select();
-    this.cy.animate({ center: { eles: n }, zoom: Math.max(this.cy.zoom(), 0.9) }, { duration: 300 });
+    this.cy.animate({ center: { eles: n }, zoom: Math.max(this.cy.zoom(), 1) }, { duration: 400 });
   }
 
   /** Подсветка просевших узлов после проваленного теста. */
@@ -127,13 +202,28 @@ export class MapView {
     setTimeout(() => sel.removeClass("flash"), 4000);
   }
 
-  /** Показать окрестность узла, остальное притушить. */
   highlightNeighborhood(id: string | null) {
     this.cy.elements().removeClass("dim");
     if (!id) return;
     const n = this.cy.$id(id);
     if (!n.length) return;
-    const keep = n.closedNeighborhood();
-    this.cy.elements().not(keep).addClass("dim");
+    this.cy.elements().not(n.closedNeighborhood()).addClass("dim");
   }
+
+  /** Доступные звёзды мерцают — видно, куда можно идти дальше. */
+  private pulse() {
+    let t = 0;
+    setInterval(() => {
+      if (this.mode !== "stars") return;
+      t += 0.12;
+      const a = this.cy.nodes('[status="available"]');
+      if (a.length) a.style("underlay-opacity", 0.28 + 0.22 * Math.sin(t));
+    }, 80);
+  }
+}
+
+function mix(a: string, b: string, k: number): string {
+  const p = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const [x, y] = [p(a), p(b)];
+  return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, "0")).join("");
 }

@@ -1,0 +1,100 @@
+import type { Core } from "cytoscape";
+
+// Фон звёздной карты: россыпь звёзд с параллаксом и мерцанием
+// плюс туманность-подложка под каждым созвездием (предметом).
+
+interface Dot { x: number; y: number; r: number; a: number; tw: number; ph: number }
+export interface Nebula { x: number; y: number; r: number; color: string; title: string }
+
+const TILE = 1600;
+
+export class Sky {
+  enabled = true;
+  private ctx: CanvasRenderingContext2D;
+  private dots: Dot[] = [];
+  private nebulae: Nebula[] = [];
+  private t = 0;
+
+  constructor(private canvas: HTMLCanvasElement, private cy: Core) {
+    this.ctx = canvas.getContext("2d")!;
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 520; i++)
+      this.dots.push({ x: rnd() * TILE, y: rnd() * TILE, r: rnd() < 0.08 ? 1.6 : 0.4 + rnd() * 0.9, a: 0.25 + rnd() * 0.6, tw: 0.5 + rnd() * 2, ph: rnd() * 6.28 });
+    new ResizeObserver(() => this.draw()).observe(canvas.parentElement!);
+    cy.on("viewport", () => this.draw());
+    const loop = () => {
+      this.t += 0.016;
+      this.draw();
+      setTimeout(() => requestAnimationFrame(loop), 60);
+    };
+    loop();
+  }
+
+  setNebulae(n: Nebula[]) {
+    this.nebulae = n;
+  }
+
+  draw() {
+    const c = this.canvas;
+    const dpr = window.devicePixelRatio || 1;
+    const w = c.parentElement!.clientWidth;
+    const h = c.parentElement!.clientHeight;
+    if (c.width !== w * dpr || c.height !== h * dpr) {
+      c.width = w * dpr;
+      c.height = h * dpr;
+    }
+    const g = this.ctx;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    if (!this.enabled) return;
+
+    const bg = g.createRadialGradient(w * 0.5, h * 0.45, 0, w * 0.5, h * 0.45, Math.max(w, h) * 0.8);
+    bg.addColorStop(0, "#101428");
+    bg.addColorStop(1, "#05060b");
+    g.fillStyle = bg;
+    g.fillRect(0, 0, w, h);
+
+    // Звёзды фона двигаются медленнее карты — эффект глубины.
+    const pan = this.cy.pan();
+    const ox = ((pan.x * 0.12) % TILE + TILE) % TILE;
+    const oy = ((pan.y * 0.12) % TILE + TILE) % TILE;
+    for (const d of this.dots) {
+      const a = d.a * (0.65 + 0.35 * Math.sin(this.t * d.tw + d.ph));
+      g.fillStyle = `rgba(220,228,255,${a})`;
+      for (let x = d.x + ox - TILE; x < w; x += TILE)
+        for (let y = d.y + oy - TILE; y < h; y += TILE) {
+          if (x < -2 || y < -2) continue;
+          g.beginPath();
+          g.arc(x, y, d.r, 0, Math.PI * 2);
+          g.fill();
+        }
+    }
+
+    // Туманности под созвездиями, в координатах карты.
+    const z = this.cy.zoom();
+    for (const n of this.nebulae) {
+      const x = n.x * z + pan.x;
+      const y = n.y * z + pan.y;
+      const r = n.r * z * 1.1;
+      const grad = g.createRadialGradient(x, y, 0, x, y, r);
+      grad.addColorStop(0, hexA(n.color, 0.16));
+      grad.addColorStop(0.6, hexA(n.color, 0.06));
+      grad.addColorStop(1, hexA(n.color, 0));
+      g.fillStyle = grad;
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fill();
+      // Имя созвездия — крупно и прозрачно над ним.
+      g.font = `600 ${Math.max(12, Math.min(40, 26 * z))}px Inter, system-ui, sans-serif`;
+      g.textAlign = "center";
+      g.fillStyle = hexA(n.color, 0.55);
+      g.fillText(n.title.toUpperCase().split("").join(" "), x, y - r * 0.6);
+    }
+  }
+}
+
+function hexA(hex: string, a: number) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return `rgba(${r},${g},${b},${a})`;
+}

@@ -1,7 +1,7 @@
 import "./styles.css";
 import type { App } from "./app";
 import { el, esc } from "./app";
-import { MapView } from "./graph";
+import { MapView, type MapMode } from "./graph";
 import { setLang, t } from "./i18n";
 import { loadSettings, loadVault, saveVault, vaultMtime } from "./store";
 import { stats } from "./progress";
@@ -22,6 +22,7 @@ async function boot() {
       <select class="subject"></select>
       <div class="stats"></div>
       <div class="spacer"></div>
+      <button class="btn ghost mode"></button>
       <button class="btn ghost fit">⤢ <span data-t="fit"></span></button>
       <button class="btn ghost gear">⚙</button>
     </header>
@@ -41,7 +42,7 @@ async function boot() {
     <div class="toast" hidden></div>`;
 
   const q = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
-  const map = new MapView(q(".map"));
+  const map = new MapView(q(".map"), (localStorage.getItem("wb.mode") as MapMode) || "stars");
   let lastWrite = 0;
 
   const app: App = {
@@ -80,6 +81,7 @@ async function boot() {
 
   function labels() {
     root.querySelectorAll<HTMLElement>("[data-t]").forEach((e) => (e.textContent = t(e.dataset.t!)));
+    q(".mode").textContent = map.mode === "stars" ? "🌳 " + t("tree_view") : "✦ " + t("star_view");
     q('[data-view="map"]').textContent = "🗺 " + t("map");
     q('[data-view="list"]').textContent = "☰ " + t("list");
     q('[data-side="chat"]').textContent = "💬 " + t("chat");
@@ -123,6 +125,12 @@ async function boot() {
     rerender();
   });
   q(".fit").addEventListener("click", () => map.fit());
+  q(".mode").addEventListener("click", () => {
+    map.setMode(map.mode === "stars" ? "tree" : "stars");
+    localStorage.setItem("wb.mode", map.mode);
+    labels();
+    rerender();
+  });
   q(".gear").addEventListener("click", () =>
     openSettings(app, () => {
       labels();
