@@ -1,6 +1,8 @@
 use std::{collections::HashMap, fs, path::PathBuf, time::UNIX_EPOCH};
 use tauri::{AppHandle, Manager};
 
+mod updater;
+
 /// Где лежит карта. Переопределяется переменной WISSENSBAUM_VAULT —
 /// той же, что читает MCP-сервер, чтобы приложение и агент работали с одним файлом.
 fn vault_file(app: &AppHandle) -> Result<PathBuf, String> {
@@ -96,7 +98,12 @@ async fn http_post_json(url: String, headers: HashMap<String, String>, body: Str
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(updater::Pending::default())
         .invoke_handler(tauri::generate_handler![
+            updater::check_update,
+            updater::download_update,
+            updater::restart_to_update,
+            updater::open_url,
             read_vault,
             write_vault,
             vault_path,
@@ -105,6 +112,12 @@ pub fn run() {
             write_settings,
             http_post_json
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Wissensbaum");
+        .build(tauri::generate_context!())
+        .expect("error while building Wissensbaum")
+        .run(|app, event| {
+            // Скачанное обновление ставится тихо при закрытии приложения.
+            if let tauri::RunEvent::Exit = event {
+                updater::apply(app, false);
+            }
+        });
 }

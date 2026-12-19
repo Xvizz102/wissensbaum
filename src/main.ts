@@ -9,6 +9,7 @@ import { renderChat } from "./ui/chat";
 import { renderPanel } from "./ui/panel";
 import { renderList } from "./ui/list";
 import { openSettings } from "./ui/settings";
+import { startUpdater } from "./updater";
 
 async function boot() {
   const settings = await loadSettings();
@@ -162,6 +163,7 @@ async function boot() {
   }, 2500);
 }
 
+startUpdater();
 boot().catch((e) => {
   document.body.append(el("pre", "fatal", esc(String(e?.stack ?? e))));
 });

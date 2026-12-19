@@ -111,3 +111,4 @@ blockquote { margin: 4px 0 0 0; padding: 4px 10px; border-left: 3px solid #ffb86
 .map-empty { position: absolute; inset: 40% 15% auto; z-index: 2; text-align: center; color: var(--muted); font-size: 16px; pointer-events: none; }
 .chat-empty { color: var(--muted); margin: auto 10px; text-align: center; line-height: 1.6; }
 .legend .nav-hint { opacity: .7; border-left: 1px solid var(--line); padding-left: 10px; }
+.update-bar { position: fixed; left: 50%; transform: translateX(-50%); top: 56px; z-index: 30; background: var(--bg3); border: 1px solid var(--gold); border-radius: 10px; padding: 8px 12px; display: flex; gap: 10px; align-items: center; box-shadow: 0 6px 24px #0008; }
