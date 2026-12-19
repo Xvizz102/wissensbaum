@@ -102,3 +102,12 @@ blockquote { margin: 4px 0 0 0; padding: 4px 10px; border-left: 3px solid #ffb86
 .result { flex: 1; } .result.pass b { color: var(--gold); } .result.fail b { color: var(--red); }
 .toast { position: fixed; right: 20px; bottom: 20px; background: var(--bg3); border: 1px solid var(--accent); padding: 10px 14px; border-radius: 10px; z-index: 20; }
 .fatal { color: var(--red); padding: 20px; white-space: pre-wrap; }
+
+.zoom-ctl { position: absolute; right: 14px; bottom: 14px; z-index: 3; display: flex; flex-direction: column; gap: 4px; }
+.zoom-ctl button { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--line); background: #12141bcc; color: var(--fg); font-size: 18px; cursor: pointer; }
+.zoom-ctl button:hover { border-color: var(--accent); }
+.map .cy { cursor: grab; }
+.map .cy:active { cursor: grabbing; }
+.map-empty { position: absolute; inset: 40% 15% auto; z-index: 2; text-align: center; color: var(--muted); font-size: 16px; pointer-events: none; }
+.chat-empty { color: var(--muted); margin: auto 10px; text-align: center; line-height: 1.6; }
+.legend .nav-hint { opacity: .7; border-left: 1px solid var(--line); padding-left: 10px; }

@@ -31,6 +31,7 @@ async function boot() {
         <div class="tabs"><button data-view="map" class="on"></button><button data-view="list"></button></div>
         <div class="map"></div>
         <div class="listview" hidden></div>
+        <div class="map-empty" hidden></div>
         <div class="legend"></div>
       </section>
       <aside class="right">
@@ -81,6 +82,7 @@ async function boot() {
 
   function labels() {
     root.querySelectorAll<HTMLElement>("[data-t]").forEach((e) => (e.textContent = t(e.dataset.t!)));
+    root.querySelector(".zoom-ctl")?.setAttribute("title", t("nav_hint"));
     q(".mode").textContent = map.mode === "stars" ? "🌳 " + t("tree_view") : "✦ " + t("star_view");
     q('[data-view="map"]').textContent = "🗺 " + t("map");
     q('[data-view="list"]').textContent = "☰ " + t("list");
@@ -98,6 +100,9 @@ async function boot() {
     const st = stats(app.vault);
     q(".stats").innerHTML = `<span class="st-mastered">★ ${st.mastered}</span><span class="st-available">◯ ${st.available}</span><span class="st-rusty">⟳ ${st.rusty}</span><span class="st-weak">⚠ ${st.weak}</span><span class="st-locked">🔒 ${st.locked}</span>`;
     map.render(app.vault, app.subject, app.selected);
+    const empty = q(".map-empty");
+    empty.hidden = app.vault.nodes.length > 0;
+    empty.textContent = t("map_empty");
     renderPanel(q(".panel"), app);
     if (!q(".listview").hidden) renderList(q(".listview"), app);
   }
@@ -124,7 +129,7 @@ async function boot() {
     map.cy.elements().remove();
     rerender();
   });
-  q(".fit").addEventListener("click", () => map.fit());
+  q(".fit").addEventListener("click", () => map.fit(true));
   q(".mode").addEventListener("click", () => {
     map.setMode(map.mode === "stars" ? "tree" : "stars");
     localStorage.setItem("wb.mode", map.mode);

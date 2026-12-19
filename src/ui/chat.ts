@@ -28,6 +28,10 @@ export function renderChat(root: HTMLElement, app: App) {
   let attached: { name: string; text: string }[] = [];
 
   const draw = () => {
+    if (!app.vault.chat.length) {
+      log.innerHTML = `<div class="chat-empty">${esc(t("chat_empty"))}</div>`;
+      return;
+    }
     log.innerHTML = app.vault.chat
       .filter((m) => m.role !== "system")
       .map((m) => `<div class="msg ${m.role}">${m.role === "assistant" ? marked.parse(m.content) : esc(m.content).replace(/\n/g, "<br>")}</div>`)

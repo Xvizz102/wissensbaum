@@ -21,14 +21,25 @@ export class Sky {
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     for (let i = 0; i < 520; i++)
       this.dots.push({ x: rnd() * TILE, y: rnd() * TILE, r: rnd() < 0.08 ? 1.6 : 0.4 + rnd() * 0.9, a: 0.25 + rnd() * 0.6, tw: 0.5 + rnd() * 2, ph: rnd() * 6.28 });
-    new ResizeObserver(() => this.draw()).observe(canvas.parentElement!);
-    cy.on("viewport", () => this.draw());
-    const loop = () => {
-      this.t += 0.016;
+    new ResizeObserver(() => this.request()).observe(canvas.parentElement!);
+    // При перемещении карты перерисовываем не чаще кадра, а не на каждое событие мыши.
+    cy.on("viewport", () => this.request());
+    // Мерцание — ~15 кадров/с и только когда окно видно.
+    setInterval(() => {
+      if (document.hidden || !this.enabled) return;
+      this.t += 0.066;
+      this.request();
+    }, 66);
+  }
+
+  private queued = false;
+  request() {
+    if (this.queued) return;
+    this.queued = true;
+    requestAnimationFrame(() => {
+      this.queued = false;
       this.draw();
-      setTimeout(() => requestAnimationFrame(loop), 60);
-    };
-    loop();
+    });
   }
 
   setNebulae(n: Nebula[]) {
@@ -91,6 +102,21 @@ export class Sky {
       g.fillStyle = hexA(n.color, 0.55);
       g.fillText(n.title.toUpperCase().split("").join(" "), x, y - r * 0.6);
     }
+
+    // Доступные звёзды пульсируют ореолом — видно, куда идти дальше.
+    const pulse = 0.5 + 0.5 * Math.sin(this.t * 2.2);
+    this.cy.nodes('[status="available"]').forEach((node) => {
+      const p = node.renderedPosition();
+      if (p.x < -50 || p.y < -50 || p.x > w + 50 || p.y > h + 50) return;
+      const rr = (node.data("kind") === "chapter" ? 34 : 20) * z * (1 + 0.35 * pulse);
+      const gr = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, rr);
+      gr.addColorStop(0, hexA(node.data("color"), 0.35 * (0.5 + 0.5 * pulse)));
+      gr.addColorStop(1, hexA(node.data("color"), 0));
+      g.fillStyle = gr;
+      g.beginPath();
+      g.arc(p.x, p.y, rr, 0, Math.PI * 2);
+      g.fill();
+    });
   }
 }
 

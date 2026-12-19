@@ -52,8 +52,6 @@ export function demoVault(): Vault {
       },
     ],
     attempts: [],
-    chat: [
-      { role: "assistant", content: "Привет! Скинь сюда конспект, текст главы или вставь кусок PDF — я разложу его на главы и темы, найду пререквизиты и межпредметные связи и соберу тесты.", at: new Date().toISOString() },
-    ],
+    chat: [],
   };
 }

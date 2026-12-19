@@ -1,5 +1,4 @@
 import type { KEdge, Op, Settings, Vault } from "./types";
-import { demoVault } from "./demo";
 
 // Работает и внутри Tauri (файлы на диске), и в обычном браузере (localStorage) —
 // так оболочку можно гонять через `npm run dev` без сборки Rust.
@@ -32,11 +31,13 @@ export async function loadVault(): Promise<Vault> {
   let raw: string | null;
   if (isTauri()) raw = await invoke<string | null>("read_vault");
   else raw = localStorage.getItem("wb.vault");
-  if (!raw) return demoVault();
+  // Первый запуск — пустая карта. Её наполняет ИИ из главного чата.
+  if (!raw) return emptyVault();
   try {
     return { ...emptyVault(), ...JSON.parse(raw) };
-  } catch {
-    return demoVault();
+  } catch (e) {
+    // Не затираем испорченный файл пустой картой — пусть человек увидит ошибку.
+    throw new Error(`Файл карты повреждён: ${(e as Error).message}`);
   }
 }
 

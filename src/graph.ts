@@ -113,12 +113,73 @@ export class MapView {
     cyDiv.className = "cy";
     container.append(skyCanvas, cyDiv);
 
-    this.cy = cytoscape({ container: cyDiv, wheelSensitivity: 0.25, minZoom: 0.08, maxZoom: 3, style: mode === "stars" ? STARS : TREE });
+    this.cy = cytoscape({
+      container: cyDiv,
+      wheelSensitivity: 0.6,
+      minZoom: 0.08,
+      maxZoom: 3,
+      boxSelectionEnabled: false,
+      selectionType: "single",
+      style: mode === "stars" ? STARS : TREE,
+    });
     this.sky = new Sky(skyCanvas, this.cy);
     this.sky.enabled = mode === "stars";
+    this.cy.autoungrabify(true); // звёзды не растаскиваются случайно при перемещении карты
     this.cy.on("tap", "node", (e) => this.onSelect(e.target.id()));
     this.cy.on("tap", (e) => e.target === this.cy && this.onSelect(null));
-    this.pulse();
+    this.cy.on("dbltap", (e) => {
+      if (e.target === this.cy) this.zoomBy(1.6, e.renderedPosition);
+      else this.focus(e.target.id());
+    });
+    this.controls(container);
+    this.keys();
+  }
+
+  /** Плавный зум вокруг точки (по умолчанию — центр экрана). */
+  zoomBy(k: number, at?: { x: number; y: number }) {
+    const cy = this.cy;
+    const p = at ?? { x: cy.width() / 2, y: cy.height() / 2 };
+    const z = Math.min(cy.maxZoom(), Math.max(cy.minZoom(), cy.zoom() * k));
+    cy.stop();
+    cy.animate({ zoom: { level: z, renderedPosition: p } }, { duration: 180, easing: "ease-out" });
+  }
+
+  panBy(dx: number, dy: number) {
+    this.cy.stop();
+    this.cy.animate({ panBy: { x: dx, y: dy } }, { duration: 140, easing: "ease-out" });
+  }
+
+  private controls(container: HTMLElement) {
+    const box = document.createElement("div");
+    box.className = "zoom-ctl";
+    box.innerHTML = `<button title="+" data-z="in">+</button><button title="−" data-z="out">−</button><button title="0" data-z="fit">⤢</button>`;
+    box.addEventListener("click", (e) => {
+      const z = (e.target as HTMLElement).dataset.z;
+      if (z === "in") this.zoomBy(1.4);
+      if (z === "out") this.zoomBy(1 / 1.4);
+      if (z === "fit") this.fit(true);
+    });
+    container.appendChild(box);
+  }
+
+  /** Клавиатура: стрелки/WASD — сдвиг, +/− — зум, 0/Home — вписать. Не мешает вводу текста. */
+  private keys() {
+    window.addEventListener("keydown", (e) => {
+      const t = e.target as HTMLElement;
+      if (t.closest("input, textarea, select, [contenteditable]") || document.querySelector(".modal")) return;
+      if (!this.cy.container()?.offsetParent) return; // карта скрыта
+      const step = e.shiftKey ? 300 : 120;
+      const k = e.key.toLowerCase();
+      if (k === "arrowleft" || k === "a") this.panBy(step, 0);
+      else if (k === "arrowright" || k === "d") this.panBy(-step, 0);
+      else if (k === "arrowup" || k === "w") this.panBy(0, step);
+      else if (k === "arrowdown" || k === "s") this.panBy(0, -step);
+      else if (k === "+" || k === "=") this.zoomBy(1.3);
+      else if (k === "-" || k === "_") this.zoomBy(1 / 1.3);
+      else if (k === "0" || k === "home") this.fit(true);
+      else return;
+      e.preventDefault();
+    });
   }
 
   setMode(m: MapMode) {
@@ -182,8 +243,11 @@ export class MapView {
     this.sky.draw();
   }
 
-  fit() {
-    this.cy.fit(undefined, 60);
+  fit(animate = false) {
+    if (!this.cy.nodes().length) return;
+    if (!animate) return void this.cy.fit(undefined, 60);
+    this.cy.stop();
+    this.cy.animate({ fit: { eles: this.cy.elements(), padding: 60 } }, { duration: 300, easing: "ease-in-out" });
   }
 
   focus(id: string) {
@@ -191,7 +255,8 @@ export class MapView {
     if (!n.length) return;
     this.cy.$(":selected").unselect();
     n.select();
-    this.cy.animate({ center: { eles: n }, zoom: Math.max(this.cy.zoom(), 1) }, { duration: 400 });
+    this.cy.stop();
+    this.cy.animate({ center: { eles: n }, zoom: Math.max(this.cy.zoom(), 1) }, { duration: 400, easing: "ease-in-out" });
   }
 
   /** Подсветка просевших узлов после проваленного теста. */
@@ -208,17 +273,6 @@ export class MapView {
     const n = this.cy.$id(id);
     if (!n.length) return;
     this.cy.elements().not(n.closedNeighborhood()).addClass("dim");
-  }
-
-  /** Доступные звёзды мерцают — видно, куда можно идти дальше. */
-  private pulse() {
-    let t = 0;
-    setInterval(() => {
-      if (this.mode !== "stars") return;
-      t += 0.12;
-      const a = this.cy.nodes('[status="available"]');
-      if (a.length) a.style("underlay-opacity", 0.28 + 0.22 * Math.sin(t));
-    }, 80);
   }
 }
 
