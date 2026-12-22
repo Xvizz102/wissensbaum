@@ -1,6 +1,16 @@
 type Dict = Record<string, string>;
 
 const ru: Dict = {
+  ls_back: "Карта", ls_prev: "Назад", ls_next_topic: "Следующая тема", ls_theory: "Теория", ls_examples: "Примеры", ls_tasks: "Задачи", ls_test: "Контрольная",
+  ls_next: "Дальше", ls_min: "мин", ls_hours: "ч", ls_goals: "Что научишься", ls_locked: "Тема пока заперта. Сначала:",
+  ls_empty: "Материала для этой темы ещё нет.", ls_empty_hint: "Его можно добавить через главный чат или агента.", ls_gen: "Сгенерировать урок через ИИ",
+  ls_example: "Пример", ls_solution: "Решение", ls_why: "Почему так", ls_tasks_hint: "Реши сам. Не получается — открой подсказку, потом решение.",
+  ls_solved: "решено", ls_try_again: "попробуй ещё", ls_hint: "Подсказка", ls_show_solution: "Показать решение", ls_your_answer: "Твой ответ",
+  ls_no_test: "Контрольной пока нет.", ls_test_locked: "Контрольная откроется после:", ls_parent_first: "сначала закрой предыдущую тему",
+  ls_test_intro: "Проверка с разных сторон: вспомнить, применить, найти ошибку, объяснить. Сдашь — тема закроется и откроет следующие.",
+  ls_test_again: "Тема уже закрыта. Можно пройти контрольную ещё раз, чтобы освежить.", ls_test_go: "Начать контрольную",
+  ls_win: "Тема закрыта!", ls_fail: "Пока не сдано", ls_retry: "Ещё раз", ls_chapter: "Глава", ls_learn: "учить", ls_final_ready: "Все темы закрыты — можно сдавать",
+  continue: "Дальше", learn_next: "Учить дальше", all_done: "Всё пройдено",
   chk_tab: "Проверка", chk_title: "Проверочные тесты", chk_sub: "Один тест на предмет, темы идут по порядку. Верно ответил на все вопросы темы — она закрывается и открывает следующие. Можно бросить в любой момент: отвеченное сохранится.",
   chk_no_subjects: "Предметов пока нет. Сначала наполни карту через главный чат.", chk_topics: "тем закрыто", chk_questions: "вопросов",
   chk_answered: "отвечено", chk_right: "верно", chk_start: "Начать", chk_continue: "Продолжить", chk_done: "Пройден", chk_reset: "Заново",
@@ -25,7 +35,7 @@ const ru: Dict = {
   clear: "Очистить карту", demo: "Загрузить пример", export: "Экспорт JSON", mcp_title: "Подключить агента (MCP)",
   search: "Поиск по темам…", empty_node: "Выбери узел на карте", grading: "Проверяю…",
   v_recall: "вспомнить", v_apply: "применить", v_find_error: "найти ошибку", v_explain: "объяснить", v_transfer: "перенести",
-  prereq: "пререквизит", link: "связь", reload_ext: "Карта обновлена извне (MCP)", fit: "Вписать", tree_view: "Дерево", star_view: "Звёздная карта", map_empty: "Карта пока пустая. Скинь конспект или главу в главный чат, и ИИ построит созвездия.", chat_empty: "Вставь сюда текст главы или конспект, либо перетащи файл .txt / .md. ИИ разложит его на главы и темы, найдёт связи и соберёт тесты.", nav_hint: "Колесо — зум · перетаскивание — сдвиг · стрелки/WASD · +/− · 0 — вписать",
+  prereq: "пререквизит", link: "связь", reload_ext: "Карта обновлена извне (MCP)", fit: "Вписать", tree_view: "Схема", star_view: "Дерево прокачки", map_empty: "Карта пока пустая. Скинь конспект или главу в главный чат, и ИИ построит созвездия.", chat_empty: "Вставь сюда текст главы или конспект, либо перетащи файл .txt / .md. ИИ разложит его на главы и темы, найдёт связи и соберёт тесты.", nav_hint: "Колесо — зум · перетаскивание — сдвиг · стрелки/WASD · +/− · 0 — вписать",
   search_any: "Найти тему или команду…", review_today: "Повторить", nothing_to_review: "Повторять пока нечего — всё свежее",
   hide_panel: "Скрыть панель", show_panel: "Показать панель", palette_ph: "Тема, ключевое слово или команда…",
   pal_move: "выбрать", pal_open: "открыть", nothing_found: "Ничего не нашлось", cmd_fit: "Показать всю карту",
@@ -42,6 +52,12 @@ const ru: Dict = {
 };
 
 const de: Dict = {
+  ls_back: "Karte", ls_prev: "Zurück", ls_next_topic: "Nächstes Thema", ls_theory: "Theorie", ls_examples: "Beispiele", ls_tasks: "Aufgaben", ls_test: "Test",
+  ls_next: "Weiter", ls_min: "Min", ls_hours: "Std", ls_goals: "Das lernst du", ls_locked: "Gesperrt. Zuerst:", ls_empty: "Noch kein Material.", ls_empty_hint: "Über den Chat oder einen Agenten hinzufügen.",
+  ls_gen: "Lektion mit KI erstellen", ls_example: "Beispiel", ls_solution: "Lösung", ls_why: "Warum", ls_tasks_hint: "Selbst lösen. Hinweis, dann Lösung.", ls_solved: "gelöst", ls_try_again: "nochmal",
+  ls_hint: "Hinweis", ls_show_solution: "Lösung zeigen", ls_your_answer: "Deine Antwort", ls_no_test: "Noch kein Test.", ls_test_locked: "Test öffnet nach:", ls_parent_first: "erst das vorige Thema",
+  ls_test_intro: "Prüfung aus mehreren Richtungen.", ls_test_again: "Schon geschafft. Zum Auffrischen wiederholen.", ls_test_go: "Test starten", ls_win: "Thema geschafft!", ls_fail: "Noch nicht bestanden",
+  ls_retry: "Nochmal", ls_chapter: "Kapitel", ls_learn: "lernen", ls_final_ready: "Alle Themen geschafft", continue: "Weiter", learn_next: "Weiterlernen", all_done: "Alles geschafft",
   chk_tab: "Einstufung", chk_title: "Einstufungstests", chk_sub: "Ein Test pro Fach, Themen der Reihe nach. Alle Fragen eines Themas richtig: das Thema ist geschafft. Jederzeit abbrechen, Antworten bleiben gespeichert.",
   chk_no_subjects: "Noch keine Fächer.", chk_topics: "Themen geschafft", chk_questions: "Fragen", chk_answered: "beantwortet", chk_right: "richtig",
   chk_start: "Starten", chk_continue: "Weiter", chk_done: "Fertig", chk_reset: "Neu", chk_reset_sure: "Sicher? Antworten werden gelöscht",
@@ -78,6 +94,12 @@ const de: Dict = {
 };
 
 const en: Dict = {
+  ls_back: "Map", ls_prev: "Back", ls_next_topic: "Next topic", ls_theory: "Theory", ls_examples: "Examples", ls_tasks: "Practice", ls_test: "Test",
+  ls_next: "Next", ls_min: "min", ls_hours: "h", ls_goals: "You'll learn", ls_locked: "Locked. First:", ls_empty: "No material yet.", ls_empty_hint: "Add it through the chat or an agent.",
+  ls_gen: "Generate lesson with AI", ls_example: "Example", ls_solution: "Solution", ls_why: "Why", ls_tasks_hint: "Solve it yourself. Hint, then solution.", ls_solved: "solved", ls_try_again: "try again",
+  ls_hint: "Hint", ls_show_solution: "Show solution", ls_your_answer: "Your answer", ls_no_test: "No test yet.", ls_test_locked: "Test opens after:", ls_parent_first: "finish the previous topic",
+  ls_test_intro: "Checks the topic from several angles.", ls_test_again: "Already mastered. Retake to refresh.", ls_test_go: "Start test", ls_win: "Topic mastered!", ls_fail: "Not passed yet",
+  ls_retry: "Retry", ls_chapter: "Chapter", ls_learn: "learn", ls_final_ready: "All topics done", continue: "Next", learn_next: "Keep learning", all_done: "All done",
   chk_tab: "Check", chk_title: "Placement tests", chk_sub: "One test per subject, topics in order. Answer all questions of a topic right and it's mastered. Stop any time, answers are kept.",
   chk_no_subjects: "No subjects yet.", chk_topics: "topics mastered", chk_questions: "questions", chk_answered: "answered", chk_right: "right",
   chk_start: "Start", chk_continue: "Continue", chk_done: "Done", chk_reset: "Restart", chk_reset_sure: "Sure? Answers will be erased",

@@ -30,10 +30,34 @@ export interface KNode {
   keywords: string[];
   /** Откуда взято: имя файла, страница. */
   sources: string[];
+  /** Урок: что научишься, сколько минут, примеры с объяснениями, задачи для себя. */
+  goals?: string[];
+  minutes?: number;
+  examples?: Example[];
+  tasks?: Task[];
   /** Прогресс */
   masteredAt?: string;
   reviewIntervalDays?: number;
   weak?: boolean;
+}
+
+export interface Example {
+  title?: string;
+  problem: string;
+  solution: string;
+  explanation?: string;
+}
+
+export interface Task {
+  id: string;
+  kind: "number" | "choice" | "open";
+  prompt: string;
+  options?: string[];
+  /** number — число, choice — индекс варианта, open — эталон текстом. */
+  answer: string | number;
+  tolerance?: number;
+  hint?: string;
+  solution?: string;
 }
 
 /**
@@ -104,6 +128,8 @@ export interface Vault {
   chat: ChatMessage[];
   /** Ответы проверочных тестов по предметам: можно бросить и продолжить. */
   placement?: Record<string, PlacementState>;
+  /** Решённые задачи урока: nodeId → taskId → решил верно. */
+  practice?: Record<string, Record<string, boolean>>;
 }
 
 export interface PlacementState {
@@ -139,6 +165,10 @@ export type Op =
       content?: string;
       keywords?: string[];
       sources?: string[];
+      goals?: string[];
+      minutes?: number;
+      examples?: Example[];
+      tasks?: Task[];
     }
   | { op: "add_edge"; from: string; to: string; type: EdgeType; evidence?: string; keyword?: string }
   | { op: "remove_edge"; from: string; to: string }

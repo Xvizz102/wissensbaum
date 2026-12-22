@@ -17,6 +17,8 @@ export interface App {
   focusChat: () => void;
   loadDemo: () => Promise<void>;
   nextReview: () => void;
+  /** Открыть урок темы или обзор главы на весь экран. */
+  openNode: (id: string) => void;
   /** Снимок карты до последнего изменения от ИИ — для кнопки «Откатить». */
   undo?: { snapshot: string; label: string } | null;
 }

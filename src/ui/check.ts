@@ -176,7 +176,7 @@ function runView(root: HTMLElement, app: App, subjectId: string) {
   // Клавиши: 1–9 — вариант, Enter — дальше, Esc — закончить.
   const onKey = (e: KeyboardEvent) => {
     if (!document.body.contains(next) || root.hidden) return window.removeEventListener("keydown", onKey);
-    if (document.querySelector(".modal, .palette")) return;
+    if (document.querySelector(".modal, .palette, .lesson")) return;
     const typing = (e.target as HTMLElement).closest("textarea, input");
     if (e.key === "Escape") { e.preventDefault(); stop(root, app); }
     else if (e.key === "Enter" && !next.hidden) { e.preventDefault(); renderCheck(root, app); }

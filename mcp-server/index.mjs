@@ -142,7 +142,7 @@ server.registerTool(
 server.registerTool(
   "upsert_node",
   {
-    description: "Создать или обновить главу/тему.",
+    description: "Создать или обновить главу/тему. Урок темы: content (теория, md, формулы $…$/$$…$$), goals, minutes, examples, tasks. Контрольную темы — через upsert_test scope=topic.",
     inputSchema: {
       id: z.string(),
       subjectId: z.string(),
@@ -153,6 +153,13 @@ server.registerTool(
       content: z.string().optional().describe("Конспект в Markdown"),
       keywords: z.array(z.string()).optional(),
       sources: z.array(z.string()).optional(),
+      goals: z.array(z.string()).optional().describe("2–4 пункта: что научишься"),
+      minutes: z.number().optional().describe("Сколько минут займёт урок"),
+      examples: z.array(z.object({ title: z.string().optional(), problem: z.string(), solution: z.string(), explanation: z.string().optional() })).optional().describe("Разобранные примеры (md, формулы $…$)"),
+      tasks: z.array(z.object({
+        id: z.string(), kind: z.enum(["number", "choice", "open"]), prompt: z.string(), options: z.array(z.string()).optional(),
+        answer: z.union([z.string(), z.number()]), tolerance: z.number().optional(), hint: z.string().optional(), solution: z.string().optional(),
+      })).optional().describe("Задачи для самостоятельного решения"),
     },
   },
   async (a) => {

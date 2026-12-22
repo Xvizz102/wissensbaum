@@ -4,7 +4,7 @@ import type { Core } from "cytoscape";
 // плюс туманность-подложка под каждым созвездием (предметом).
 
 interface Dot { x: number; y: number; r: number; a: number; tw: number; ph: number }
-export interface Nebula { x: number; y: number; r: number; color: string; title: string }
+export interface Nebula { x: number; y: number; r: number; color: string; title: string; angle?: number }
 
 const TILE = 1600;
 
@@ -82,36 +82,40 @@ export class Sky {
         }
     }
 
-    // Туманности под созвездиями, в координатах карты.
+    // Подписи предметов — вдоль луча от центра, как надписи на дереве прокачки.
     const z = this.cy.zoom();
     for (const n of this.nebulae) {
       const x = n.x * z + pan.x;
       const y = n.y * z + pan.y;
-      const r = n.r * z * 1.1;
-      const grad = g.createRadialGradient(x, y, 0, x, y, r);
-      grad.addColorStop(0, hexA(n.color, 0.1));
-      grad.addColorStop(0.6, hexA(n.color, 0.04));
-      grad.addColorStop(1, hexA(n.color, 0));
-      g.fillStyle = grad;
-      g.beginPath();
-      g.arc(x, y, r, 0, Math.PI * 2);
-      g.fill();
-      // Имя созвездия — крупно и прозрачно над ним.
-      g.font = `600 ${Math.max(12, Math.min(40, 26 * z))}px Inter, system-ui, sans-serif`;
-      g.textAlign = "center";
-      g.fillStyle = hexA(n.color, 0.38);
-      g.fillText(n.title.toUpperCase().split("").join(" "), x, y - r * 0.6);
+      const len = n.r * z;
+      let a = n.angle ?? 0;
+      const flip = Math.cos(a) < 0;
+      if (flip) a += Math.PI; // текст не вверх ногами
+      let size = Math.min(30, Math.max(10, 24 * z));
+      g.font = `700 ${size}px Inter, system-ui, sans-serif`;
+      const tw = g.measureText(n.title.toUpperCase()).width;
+      if (tw > len * 0.9) size = Math.max(7, (size * len * 0.9) / tw);
+      g.save();
+      g.translate(x, y);
+      g.rotate(a);
+      g.font = `700 ${size}px Inter, system-ui, sans-serif`;
+      // Подпись прижата к первой главе и тянется к центру.
+      g.textAlign = flip ? "left" : "right";
+      g.textBaseline = "middle";
+      g.fillStyle = hexA(n.color, 0.85);
+      g.fillText(n.title.toUpperCase(), 0, 0);
+      g.restore();
     }
 
-    // Доступные звёзды пульсируют ореолом — видно, куда идти дальше.
-    const pulse = 0.5 + 0.5 * Math.sin(this.t * 1.4);
-    this.cy.nodes('[status="available"]').forEach((node) => {
+    // «Учить дальше» пульсирует золотым ореолом — сразу видно, куда идти.
+    const pulse = 0.5 + 0.5 * Math.sin(this.t * 2.2);
+    this.cy.nodes(".next").forEach((node) => {
       const p = node.renderedPosition();
-      if (p.x < -50 || p.y < -50 || p.x > w + 50 || p.y > h + 50) return;
-      const rr = (node.data("kind") === "chapter" ? 34 : 20) * z * (1 + 0.35 * pulse);
+      if (p.x < -80 || p.y < -80 || p.x > w + 80 || p.y > h + 80) return;
+      const rr = Math.max(9, (node.data("kind") === "chapter" ? 60 : 36) * z) * (1 + 0.4 * pulse);
       const gr = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, rr);
-      gr.addColorStop(0, hexA(node.data("color"), 0.35 * (0.5 + 0.5 * pulse)));
-      gr.addColorStop(1, hexA(node.data("color"), 0));
+      gr.addColorStop(0, `rgba(227,196,122,${0.45 * (0.5 + 0.5 * pulse)})`);
+      gr.addColorStop(1, "rgba(227,196,122,0)");
       g.fillStyle = gr;
       g.beginPath();
       g.arc(p.x, p.y, rr, 0, Math.PI * 2);

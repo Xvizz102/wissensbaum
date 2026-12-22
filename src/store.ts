@@ -115,6 +115,7 @@ export function applyOps(v: Vault, ops: Op[]): string[] {
             content: o.content ?? "",
             keywords: o.keywords ?? [],
             sources: o.sources ?? [],
+            ...stripUndef({ goals: o.goals, minutes: o.minutes, examples: o.examples, tasks: o.tasks }),
           });
           log.push(`+ ${o.kind === "chapter" ? "глава" : "тема"} «${o.title}»`);
         }

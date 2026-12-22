@@ -1,4 +1,4 @@
-import { marked } from "marked";
+import { md } from "../md";
 import type { App } from "../app";
 import { esc } from "../app";
 import { t } from "../i18n";
@@ -46,9 +46,9 @@ export function renderPanel(root: HTMLElement, app: App) {
       ${n.reviewIntervalDays && n.masteredAt ? `<span class="muted">повтор каждые ${n.reviewIntervalDays} дн.</span>` : ""}
       ${lastAttempt ? `<span class="muted">последний тест: ${Math.round(lastAttempt.score * 100)}%</span>` : ""}
     </div>
-    <div class="actions">${action}</div>
+    <div class="actions"><button class="btn primary" data-act="open">${n.kind === "chapter" ? "📚 Открыть главу" : "📖 Открыть урок"}</button>${action}</div>
     ${n.summary ? `<p class="summary">${esc(n.summary)}</p>` : ""}
-    ${n.content ? `<div class="content">${marked.parse(n.content)}</div>` : ""}
+    ${n.content ? `<div class="content">${md(n.content)}</div>` : ""}
     ${pre.length ? `<h4>${t("needs")}</h4><div class="chips">${pre.map(chip).join("")}</div>` : ""}
     ${kids.length ? `<h4>Ветки</h4><div class="chips">${kids.map(chip).join("")}</div>` : ""}
     ${unlocks.length ? `<h4>${t("unlocks")}</h4><div class="chips">${unlocks.map(chip).join("")}</div>` : ""}
@@ -62,6 +62,7 @@ export function renderPanel(root: HTMLElement, app: App) {
   `;
 
   root.querySelectorAll<HTMLElement>("[data-go]").forEach((a) => a.addEventListener("click", () => app.select(a.dataset.go!, true)));
+  root.querySelector('[data-act="open"]')?.addEventListener("click", () => app.openNode(n.id));
   root.querySelector('[data-act="test"]')?.addEventListener("click", () => test && openTest(app, test));
   root.querySelector<HTMLButtonElement>('[data-act="gen"]')?.addEventListener("click", async (ev) => {
     const b = ev.currentTarget as HTMLButtonElement;

@@ -9,6 +9,8 @@ import { renderChat } from "./ui/chat";
 import { renderPanel } from "./ui/panel";
 import { renderList } from "./ui/list";
 import { renderCheck, isRunningCheck } from "./ui/check";
+import { openNode, lessonOpen } from "./ui/lesson";
+import { nextInSubject, nextSteps } from "./path";
 import { openSettings } from "./ui/settings";
 import { openPalette, openShortcuts } from "./ui/palette";
 import { renderWelcome } from "./ui/welcome";
@@ -31,6 +33,7 @@ async function boot() {
       <div class="logo"><i></i>Wissensbaum</div>
       <select class="subject" title="Предмет"></select>
       <button class="search-pill" title="Ctrl+K"><span data-t="search_any"></span><kbd>Ctrl K</kbd></button>
+      <button class="learn-next" hidden></button>
       <div class="spacer"></div>
       <button class="review-chip" hidden></button>
       <div class="stats"></div>
@@ -110,9 +113,15 @@ async function boot() {
       rerender();
     },
     nextReview,
+    openNode(id) {
+      const n = app.vault.nodes.find((x) => x.id === id);
+      if (n) LS.set("lastSubject", n.subjectId);
+      openNode(app, id);
+    },
   };
   if (app.subject && !vault.subjects.some((s) => s.id === app.subject)) app.subject = null;
   map.onSelect = (id) => app.select(id);
+  map.onOpen = (id) => app.openNode(id);
 
   function onSettings() {
     labels();
@@ -158,6 +167,16 @@ async function boot() {
     q(".stats").innerHTML = app.vault.nodes.length
       ? `<span class="st-mastered" title="${t("mastered")}">★ ${st.mastered}</span><span class="st-available" title="${t("available")}">◯ ${st.available}</span><span class="st-locked" title="${t("locked")}">◌ ${st.locked}</span>`
       : "";
+    // Главная кнопка: что учить прямо сейчас (в выбранном или последнем предмете).
+    const pick = app.subject ?? LS.get("lastSubject");
+    const nx = (pick && nextInSubject(app.vault, pick)) || nextSteps(app.vault)[0];
+    const ln = q(".learn-next");
+    ln.hidden = !nx;
+    if (nx) {
+      ln.innerHTML = `<b>▶ ${esc(t("learn_next"))}</b><span>${esc(nx.title)}</span>`;
+      ln.dataset.id = nx.id;
+      ln.title = (app.vault.subjects.find((x) => x.id === nx.subjectId)?.title ?? "") + " · N";
+    }
     const rq = reviewQueue().length;
     const chip = q(".review-chip");
     chip.hidden = rq === 0;
@@ -237,6 +256,7 @@ async function boot() {
   q(".help").addEventListener("click", () => openShortcuts());
   q(".search-pill").addEventListener("click", () => openPalette(app));
   q(".review-chip").addEventListener("click", nextReview);
+  q(".learn-next").addEventListener("click", () => q(".learn-next").dataset.id && app.openNode(q(".learn-next").dataset.id!));
   q(".side-toggle").addEventListener("click", () => setSide(main.classList.contains("side-closed")));
 
   // Глобальные клавиши (не мешают печатать в полях).
@@ -252,6 +272,8 @@ async function boot() {
     } else if (mod && e.key === ",") {
       e.preventDefault();
       app.openSettings();
+    } else if (lessonOpen()) {
+      return;
     } else if (e.key === "Escape" && !document.querySelector(".modal, .palette")) {
       if (app.selected) app.select(null);
     } else if (!typing && !mod && !document.querySelector(".modal, .palette")) {
@@ -260,6 +282,7 @@ async function boot() {
         openPalette(app);
       } else if (e.key === "?") openShortcuts();
       else if (e.key.toLowerCase() === "r" || e.key.toLowerCase() === "к") nextReview();
+      else if ((e.key.toLowerCase() === "n" || e.key.toLowerCase() === "т") && q(".learn-next").dataset.id) app.openNode(q(".learn-next").dataset.id!);
       else if (e.key.toLowerCase() === "c" || e.key.toLowerCase() === "с") {
         e.preventDefault();
         app.focusChat();
@@ -272,7 +295,9 @@ async function boot() {
   setSide(LS.get("sideOpen") !== "0");
   side((LS.get("side") as "chat" | "node") === "node" ? "node" : "chat");
   rerender();
-  map.restoreView();
+  const hadView = !!localStorage.getItem(`wb.view.${map.mode}`);
+  map.restoreView(); // вернуть масштаб и положение с прошлого запуска
+  if (!hadView) setTimeout(() => map.fit(), 420); // после анимации панели
   const lastView = LS.get("view");
   if (lastView === "list" || lastView === "check") view(lastView); // вернуть масштаб и положение с прошлого запуска
   lastWrite = await vaultMtime();
