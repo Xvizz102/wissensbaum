@@ -165,5 +165,5 @@ function stripUndef<T extends object>(o: T): Partial<T> {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
 }
 
-const PALETTE = ["#7c9cff", "#ffb86b", "#6be4a3", "#ff7aa8", "#c49bff", "#5fd3e6", "#e8d36b"];
+const PALETTE = ["#8ea7d9", "#e0b07a", "#86c9a5", "#d88fa8", "#b39ddb", "#74bfcf", "#d9c97c"];
 export const pickColor = (i: number) => PALETTE[i % PALETTE.length];

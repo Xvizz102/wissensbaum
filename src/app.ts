@@ -13,6 +13,12 @@ export interface App {
   select: (id: string | null, focus?: boolean) => void;
   persist: () => Promise<void>;
   toast: (msg: string) => void;
+  openSettings: () => void;
+  focusChat: () => void;
+  loadDemo: () => Promise<void>;
+  nextReview: () => void;
+  /** Снимок карты до последнего изменения от ИИ — для кнопки «Откатить». */
+  undo?: { snapshot: string; label: string } | null;
 }
 
 export async function persist(app: App) {
@@ -27,4 +33,25 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, 
   if (cls) e.className = cls;
   if (html !== undefined) e.innerHTML = html;
   return e;
+}
+
+/** Закрыть окно с мягким исчезновением. */
+export function closeModal(m: HTMLElement) {
+  m.classList.add("closing");
+  setTimeout(() => m.remove(), 160);
+}
+
+/** Окно закрывается по Esc и по клику на фон. */
+export function dismissable(m: HTMLElement, onClose: () => void = () => closeModal(m)) {
+  m.addEventListener("mousedown", (e) => {
+    if (e.target === m) onClose();
+  });
+  const esc = (e: KeyboardEvent) => {
+    if (e.key === "Escape" && document.body.contains(m)) {
+      e.stopPropagation();
+      onClose();
+    }
+    if (!document.body.contains(m)) window.removeEventListener("keydown", esc, true);
+  };
+  window.addEventListener("keydown", esc, true);
 }

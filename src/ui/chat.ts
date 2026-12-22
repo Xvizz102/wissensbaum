@@ -13,9 +13,9 @@ export function renderChat(root: HTMLElement, app: App) {
   root.innerHTML = `
     <div class="chat-log"></div>
     <div class="chat-input">
-      <textarea rows="4" placeholder="${esc(t("chat_ph"))}"></textarea>
+      <textarea rows="2" placeholder="${esc(t("chat_ph"))}"></textarea>
       <div class="row">
-        <label class="btn ghost">📎 ${t("attach")}<input type="file" accept=".txt,.md,.markdown,.csv,.json,.tex" multiple hidden></label>
+        <label class="btn ghost small" title="${esc(t("drop_hint"))}">📎 ${t("attach")}<input type="file" accept=".txt,.md,.markdown,.csv,.json,.tex" multiple hidden></label>
         <span class="hint"></span>
         <button class="btn primary send">${t("send")}</button>
       </div>
@@ -32,10 +32,24 @@ export function renderChat(root: HTMLElement, app: App) {
       log.innerHTML = `<div class="chat-empty">${esc(t("chat_empty"))}</div>`;
       return;
     }
-    log.innerHTML = app.vault.chat
-      .filter((m) => m.role !== "system")
-      .map((m) => `<div class="msg ${m.role}">${m.role === "assistant" ? marked.parse(m.content) : esc(m.content).replace(/\n/g, "<br>")}</div>`)
+    const msgs = app.vault.chat.filter((m) => m.role !== "system");
+    log.innerHTML = msgs
+      .map((m, i) => {
+        const body = m.role === "assistant" ? marked.parse(m.content) : esc(m.content).replace(/\n/g, "<br>");
+        const undo = app.undo && i === msgs.length - 1 && m.role === "assistant" ? `<div class="undo"><button class="btn small ghost" data-undo>↶ ${esc(t("undo"))}</button></div>` : "";
+        return `<div class="msg ${m.role}">${body}${undo}</div>`;
+      })
       .join("");
+    log.querySelector("[data-undo]")?.addEventListener("click", async () => {
+      if (!app.undo) return;
+      const chat = app.vault.chat;
+      app.vault = { ...JSON.parse(app.undo.snapshot), chat };
+      app.undo = null;
+      await app.persist();
+      app.rerender();
+      draw();
+      app.toast(t("undone"));
+    });
     log.scrollTop = log.scrollHeight;
   };
   draw();
@@ -45,11 +59,40 @@ export function renderChat(root: HTMLElement, app: App) {
     const files = attached.length ? `📄 ${attached.map((a) => a.name).join(", ")} · ` : "";
     hint.textContent = files + (c.length ? `🔗 ${c.length} кандидат(ов) на связи по ключевым словам` : "");
   };
-  ta.addEventListener("input", updateHint);
-  fileIn.addEventListener("change", async () => {
-    for (const f of Array.from(fileIn.files ?? [])) attached.push({ name: f.name, text: await f.text() });
-    fileIn.value = "";
+  // Поле ввода растёт вместе с текстом.
+  const grow = () => {
+    ta.style.height = "auto";
+    ta.style.height = Math.min(ta.scrollHeight + 2, 240) + "px";
+  };
+  ta.addEventListener("input", () => {
+    grow();
     updateHint();
+  });
+  const addFiles = async (files: File[]) => {
+    for (const f of files) attached.push({ name: f.name, text: await f.text() });
+    updateHint();
+    ta.focus();
+  };
+  fileIn.addEventListener("change", async () => {
+    await addFiles(Array.from(fileIn.files ?? []));
+    fileIn.value = "";
+  });
+  // Файлы можно просто перетащить в чат.
+  let depth = 0;
+  root.addEventListener("dragenter", (e) => {
+    if (!e.dataTransfer?.types.includes("Files")) return;
+    depth++;
+    root.classList.add("drop");
+  });
+  root.addEventListener("dragleave", () => {
+    if (--depth <= 0) root.classList.remove("drop");
+  });
+  root.addEventListener("dragover", (e) => e.preventDefault());
+  root.addEventListener("drop", (e) => {
+    e.preventDefault();
+    depth = 0;
+    root.classList.remove("drop");
+    addFiles(Array.from(e.dataTransfer?.files ?? []).filter((f) => /\.(txt|md|markdown|csv|json|tex)$/i.test(f.name) || f.type.startsWith("text/")));
   });
 
   const send = async () => {
@@ -59,6 +102,7 @@ export function renderChat(root: HTMLElement, app: App) {
     const shown = typed + (attached.length ? `\n📄 ${attached.map((a) => a.name).join(", ")}` : "");
     app.vault.chat.push({ role: "user", content: shown, at: new Date().toISOString() });
     ta.value = "";
+    grow();
     attached = [];
     updateHint();
     draw();
@@ -83,7 +127,10 @@ export function renderChat(root: HTMLElement, app: App) {
       let changes: string[] = [];
       try {
         const j = extractJson<{ reply?: string; ops?: Op[] }>(out);
+        const { chat: _c, ...rest } = app.vault;
+        const snapshot = JSON.stringify(rest);
         changes = applyOps(app.vault, j.ops ?? []);
+        if (changes.length) app.undo = { snapshot, label: reply };
         reply = j.reply ?? "";
       } catch {
         /* модель ответила текстом — просто показываем */
@@ -101,7 +148,11 @@ export function renderChat(root: HTMLElement, app: App) {
     }
   };
   sendBtn.addEventListener("click", send);
+  // Enter — отправить, Shift+Enter — новая строка (Ctrl+Enter тоже отправляет).
   ta.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) send();
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      send();
+    }
   });
 }

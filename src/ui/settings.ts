@@ -1,5 +1,6 @@
 import type { App } from "../app";
-import { el, esc } from "../app";
+import { closeModal, dismissable, el, esc } from "../app";
+import { complete } from "../ai/providers";
 import { setLang, t } from "../i18n";
 import { emptyVault, saveSettings, vaultPath } from "../store";
 import { demoVault } from "../demo";
@@ -39,6 +40,7 @@ export async function openSettings(app: App, onLang: () => void) {
           <label>${t("api_key")}<input name="o_key" type="password" value="${esc(s.openai.apiKey)}"></label>
           <label>${t("model")}<input name="o_model" value="${esc(s.openai.model)}"></label>
         </fieldset>
+        <div class="row"><button type="button" class="btn small" data-a="test">${t("test_conn")}</button><span class="muted conn"></span></div>
         <label>${t("first_review")}<input name="review" type="number" min="1" value="${s.firstReviewDays}"></label>
         <details>
           <summary>🔌 ${t("mcp_title")}</summary>
@@ -62,7 +64,7 @@ export async function openSettings(app: App, onLang: () => void) {
   };
   sync();
   form.provider.addEventListener("change", sync);
-  modal.querySelector(".x")!.addEventListener("click", () => modal.remove());
+  modal.querySelector(".x")!.addEventListener("click", () => closeModal(modal));
 
   modal.querySelector('[data-a="export"]')!.addEventListener("click", () => {
     const blob = new Blob([JSON.stringify(app.vault, null, 2)], { type: "application/json" });
@@ -75,31 +77,65 @@ export async function openSettings(app: App, onLang: () => void) {
     app.vault = demoVault();
     await app.persist();
     app.rerender();
-    modal.remove();
+    closeModal(modal);
   });
-  modal.querySelector('[data-a="clear"]')!.addEventListener("click", async () => {
+  // Очистка — в два нажатия, чтобы не стереть карту случайно.
+  let armed = 0;
+  modal.querySelector<HTMLButtonElement>('[data-a="clear"]')!.addEventListener("click", async (e) => {
+    const b = e.currentTarget as HTMLButtonElement;
+    if (!armed) {
+      b.textContent = "Точно очистить? Нажми ещё раз";
+      armed = window.setTimeout(() => {
+        armed = 0;
+        b.textContent = t("clear");
+      }, 3000);
+      return;
+    }
+    clearTimeout(armed);
     app.vault = emptyVault();
+    app.undo = null;
     await app.persist();
     app.selected = null;
     app.rerender();
-    modal.remove();
+    closeModal(modal);
   });
 
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
+  dismissable(modal);
+  const read = (): Settings => {
     const f = new FormData(form);
     const g = (k: string) => String(f.get(k) ?? "").trim();
-    const next: Settings = {
+    return {
       lang: g("lang") as Settings["lang"],
       provider: g("provider") as Settings["provider"],
       anthropic: { apiKey: g("a_key"), model: g("a_model") || "claude-sonnet-5-5" },
       openai: { apiKey: g("o_key"), model: g("o_model"), baseUrl: g("o_url") || "https://api.openai.com/v1" },
       firstReviewDays: Math.max(1, Number(g("review")) || 3),
     };
+  };
+  // Проверка ключа прямо здесь, до сохранения.
+  modal.querySelector<HTMLButtonElement>('[data-a="test"]')!.addEventListener("click", async (e) => {
+    const b = e.currentTarget as HTMLButtonElement;
+    const out = modal.querySelector<HTMLSpanElement>(".conn")!;
+    b.disabled = true;
+    out.textContent = "…";
+    try {
+      const r = await complete(read(), "Reply with the single word: ok", [{ role: "user", content: "ping" }], 20);
+      out.textContent = `✓ ${t("conn_ok")} (${r.trim().slice(0, 20) || "ok"})`;
+      out.style.color = "var(--green)";
+    } catch (err) {
+      out.textContent = `✕ ${(err as Error).message.slice(0, 160)}`;
+      out.style.color = "var(--red)";
+    } finally {
+      b.disabled = false;
+    }
+  });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const next = read();
     app.settings = next;
     await saveSettings(next);
     setLang(next.lang);
-    modal.remove();
+    closeModal(modal);
     onLang();
   });
 }

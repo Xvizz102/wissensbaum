@@ -1,5 +1,5 @@
 import type { App } from "../app";
-import { el, esc } from "../app";
+import { closeModal, dismissable, el, esc } from "../app";
 import { t } from "../i18n";
 import { recordAttempt } from "../progress";
 import { complete, extractJson } from "../ai/providers";
@@ -20,6 +20,8 @@ export function openTest(app: App, test: Test) {
           <div class="muted">${test.scope === "chapter" ? "Итоговый тест главы" : "Комплексный тест темы"} · порог ${Math.round(test.passThreshold * 100)}%</div>
           <h2>${esc(node?.title)}</h2>
           <div class="vectors">${vectors.map((v) => `<span class="vec v-${v}">${t("v_" + v)}</span>`).join("")}</div>
+          <div class="progress"><i style="width:0%"></i></div>
+          <div class="muted answered">0 / ${qs.length}</div>
         </div>
         <button class="btn ghost x">✕</button>
       </header>
@@ -37,9 +39,24 @@ export function openTest(app: App, test: Test) {
       </form>
     </div>`;
   document.body.appendChild(modal);
-  const close = () => modal.remove();
+  const close = () => closeModal(modal);
   modal.querySelector(".x")!.addEventListener("click", close);
   const form = modal.querySelector("form")!;
+  // Esc закрывает тест, клик мимо — нет (чтобы не потерять ответы случайно).
+  dismissable(modal, () => {});
+  window.addEventListener("keydown", function onEsc(e) {
+    if (!document.body.contains(modal)) return window.removeEventListener("keydown", onEsc);
+    if (e.key === "Escape" && !form.querySelector("textarea:focus")) close();
+  });
+  // Полоска прогресса: сколько вопросов уже с ответом.
+  const bar = modal.querySelector<HTMLElement>(".progress i")!;
+  const cnt = modal.querySelector<HTMLElement>(".answered")!;
+  form.addEventListener("input", () => {
+    const fd = new FormData(form);
+    const n = qs.filter((q) => String(fd.get(q.id) ?? "").trim()).length;
+    bar.style.width = (n / qs.length) * 100 + "%";
+    cnt.textContent = `${n} / ${qs.length}`;
+  });
   const status = modal.querySelector<HTMLSpanElement>(".status")!;
 
   let selfMode: { results: Attempt["results"]; ids: string[] } | null = null;

@@ -19,8 +19,8 @@ export class Sky {
     this.ctx = canvas.getContext("2d")!;
     let seed = 7;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < 520; i++)
-      this.dots.push({ x: rnd() * TILE, y: rnd() * TILE, r: rnd() < 0.08 ? 1.6 : 0.4 + rnd() * 0.9, a: 0.25 + rnd() * 0.6, tw: 0.5 + rnd() * 2, ph: rnd() * 6.28 });
+    for (let i = 0; i < 340; i++)
+      this.dots.push({ x: rnd() * TILE, y: rnd() * TILE, r: rnd() < 0.08 ? 1.6 : 0.4 + rnd() * 0.9, a: 0.15 + rnd() * 0.45, tw: 0.3 + rnd() * 1.0, ph: rnd() * 6.28 });
     new ResizeObserver(() => this.request()).observe(canvas.parentElement!);
     // При перемещении карты перерисовываем не чаще кадра, а не на каждое событие мыши.
     cy.on("viewport", () => this.request());
@@ -61,8 +61,8 @@ export class Sky {
     if (!this.enabled) return;
 
     const bg = g.createRadialGradient(w * 0.5, h * 0.45, 0, w * 0.5, h * 0.45, Math.max(w, h) * 0.8);
-    bg.addColorStop(0, "#101428");
-    bg.addColorStop(1, "#05060b");
+    bg.addColorStop(0, "#121826");
+    bg.addColorStop(1, "#0a0d13");
     g.fillStyle = bg;
     g.fillRect(0, 0, w, h);
 
@@ -89,8 +89,8 @@ export class Sky {
       const y = n.y * z + pan.y;
       const r = n.r * z * 1.1;
       const grad = g.createRadialGradient(x, y, 0, x, y, r);
-      grad.addColorStop(0, hexA(n.color, 0.16));
-      grad.addColorStop(0.6, hexA(n.color, 0.06));
+      grad.addColorStop(0, hexA(n.color, 0.1));
+      grad.addColorStop(0.6, hexA(n.color, 0.04));
       grad.addColorStop(1, hexA(n.color, 0));
       g.fillStyle = grad;
       g.beginPath();
@@ -99,12 +99,12 @@ export class Sky {
       // Имя созвездия — крупно и прозрачно над ним.
       g.font = `600 ${Math.max(12, Math.min(40, 26 * z))}px Inter, system-ui, sans-serif`;
       g.textAlign = "center";
-      g.fillStyle = hexA(n.color, 0.55);
+      g.fillStyle = hexA(n.color, 0.38);
       g.fillText(n.title.toUpperCase().split("").join(" "), x, y - r * 0.6);
     }
 
     // Доступные звёзды пульсируют ореолом — видно, куда идти дальше.
-    const pulse = 0.5 + 0.5 * Math.sin(this.t * 2.2);
+    const pulse = 0.5 + 0.5 * Math.sin(this.t * 1.4);
     this.cy.nodes('[status="available"]').forEach((node) => {
       const p = node.renderedPosition();
       if (p.x < -50 || p.y < -50 || p.x > w + 50 || p.y > h + 50) return;

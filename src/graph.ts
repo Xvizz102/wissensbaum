@@ -22,17 +22,18 @@ const TREE_ICON: Record<NodeStatus, string> = { locked: "🔒 ", available: "", 
 
 /** Цвет ядра звезды: закрытые горят золотом, запертые еле видны. */
 const STAR_CORE: Record<NodeStatus, string> = {
-  locked: "#5a6178",
-  available: "#eef1ff",
-  weak: "#ff5c7a",
-  mastered: "#ffe28a",
-  rusty: "#d08a4a",
+  locked: "#4a5265",
+  available: "#e9edf6",
+  weak: "#e8857f",
+  mastered: "#f0d899",
+  rusty: "#c9925c",
 };
 
 const common: StylesheetJson = [
-  { selector: "node:selected", style: { "border-width": 3, "border-color": "#ffffff" } },
-  { selector: "node.dim", style: { opacity: 0.15 } },
-  { selector: "edge.dim", style: { opacity: 0.04 } },
+  { selector: "node:selected", style: { "border-width": 2, "border-color": "#dde3ee" } },
+  { selector: "node, edge", style: { "transition-property": "opacity", "transition-duration": 250 } },
+  { selector: "node.dim", style: { opacity: 0.18 } },
+  { selector: "edge.dim", style: { opacity: 0.05 } },
 ];
 
 const STARS: StylesheetJson = [
@@ -46,34 +47,35 @@ const STARS: StylesheetJson = [
       "border-width": 0,
       "underlay-color": "data(glow)",
       "underlay-padding": 9,
-      "underlay-opacity": 0.35,
+      "underlay-opacity": 0.28,
       "underlay-shape": "ellipse",
       label: "data(title)",
-      color: "#cfd5ea",
+      color: "#c3cada",
       "font-size": 11,
       "font-family": "Inter, system-ui, sans-serif",
       "text-valign": "bottom",
       "text-margin-y": 8,
       "text-wrap": "wrap",
       "text-max-width": "130px",
-      "text-outline-color": "#07080d",
+      "text-outline-color": "#0b0e14",
       "text-outline-width": 2,
       "text-outline-opacity": 0.8,
       "min-zoomed-font-size": 7,
     },
   },
-  { selector: 'node[kind="chapter"]', style: { width: 30, height: 30, "underlay-padding": 18, "font-size": 14, "font-weight": "bold", color: "#ffffff" } },
-  { selector: 'node[status="mastered"]', style: { "underlay-opacity": 0.55, "underlay-padding": 14 } },
+  { selector: 'node[kind="chapter"]', style: { width: 30, height: 30, "underlay-padding": 18, "font-size": 14, "font-weight": 600, color: "#e9edf6" } },
+  { selector: 'node[status="mastered"]', style: { "underlay-opacity": 0.42, "underlay-padding": 14 } },
   { selector: 'node[status="mastered"][kind="chapter"]', style: { "underlay-padding": 26 } },
-  { selector: 'node[status="locked"]', style: { width: 11, height: 11, "underlay-opacity": 0.12, color: "#7a8098", "font-size": 10 } },
+  { selector: 'node[status="locked"]', style: { width: 11, height: 11, "underlay-opacity": 0.1, color: "#6c7486", "font-size": 10 } },
   { selector: 'node[status="locked"][kind="chapter"]', style: { width: 18, height: 18 } },
-  { selector: 'node[status="weak"]', style: { "underlay-color": "#ff5c7a", "underlay-opacity": 0.5 } },
-  { selector: "node.flash", style: { "underlay-color": "#ff5c7a", "underlay-opacity": 0.9, "underlay-padding": 30 } },
+  { selector: 'node[status="weak"]', style: { "underlay-color": "#e8857f", "underlay-opacity": 0.4 } },
+  { selector: "node.flash", style: { "underlay-color": "#e8857f", "underlay-opacity": 0.8, "underlay-padding": 28 } },
+  { selector: "node.hover", style: { "underlay-opacity": 0.55, "underlay-padding": 16 } },
   // Линии созвездий: ствол-ветка — тонкие и тусклые, как на звёздном атласе.
-  { selector: 'edge[type="tree"]', style: { width: 1.2, "line-color": "data(color)", opacity: 0.35, "curve-style": "straight" } },
-  { selector: 'edge[type="tree"][lit]', style: { opacity: 0.8, width: 1.6 } },
-  { selector: 'edge[type="prereq"]', style: { width: 1.5, "line-color": "#c9d1ff", opacity: 0.7, "curve-style": "straight", "target-arrow-shape": "triangle", "target-arrow-color": "#c9d1ff", "arrow-scale": 0.6 } },
-  { selector: 'edge[type="link"]', style: { width: 1.2, "line-color": "#ffb86b", "line-style": "dashed", "line-dash-pattern": [6, 6], opacity: 0.55, "curve-style": "unbundled-bezier", "control-point-distances": [120], "target-arrow-shape": "triangle", "target-arrow-color": "#ffb86b", "arrow-scale": 0.6 } },
+  { selector: 'edge[type="tree"]', style: { width: 1.2, "line-color": "data(color)", opacity: 0.28, "curve-style": "straight" } },
+  { selector: 'edge[type="tree"][lit]', style: { opacity: 0.65, width: 1.6 } },
+  { selector: 'edge[type="prereq"]', style: { width: 1.5, "line-color": "#b8c4e6", opacity: 0.55, "curve-style": "straight", "target-arrow-shape": "triangle", "target-arrow-color": "#b8c4e6", "arrow-scale": 0.6 } },
+  { selector: 'edge[type="link"]', style: { width: 1.2, "line-color": "#d9ad7c", "line-style": "dashed", "line-dash-pattern": [6, 7], opacity: 0.42, "curve-style": "unbundled-bezier", "control-point-distances": [120], "target-arrow-shape": "triangle", "target-arrow-color": "#d9ad7c", "arrow-scale": 0.6 } },
   ...common,
 ];
 
@@ -134,6 +136,16 @@ export class MapView {
     });
     this.camera = new Camera(this.cy, cyDiv);
     this.controls(container);
+    this.tooltip(container);
+    // Запоминаем масштаб и положение, чтобы при следующем запуске открыться там же.
+    let saveT = 0;
+    this.cy.on("viewport", () => {
+      clearTimeout(saveT);
+      saveT = window.setTimeout(() => {
+        const p = this.cy.pan();
+        localStorage.setItem(`wb.view.${this.mode}`, JSON.stringify({ z: this.cy.zoom(), x: p.x, y: p.y }));
+      }, 400);
+    });
     this.keys();
   }
 
@@ -201,10 +213,10 @@ export class MapView {
       els.push({
         group: "nodes",
         data: {
-          id: n.id, title: n.title, label: TREE_ICON[st] + n.title, kind: n.kind, status: st,
+          id: n.id, title: n.title, summary: n.summary, label: TREE_ICON[st] + n.title, kind: n.kind, status: st,
           fill: TREE_FILL[st], color,
-          core: st === "available" ? mix(color, "#ffffff", 0.55) : STAR_CORE[st],
-          glow: st === "mastered" ? "#ffd34d" : st === "rusty" ? "#c07a3a" : color,
+          core: st === "available" ? mix(color, "#ffffff", 0.6) : STAR_CORE[st],
+          glow: st === "mastered" ? "#e3c47a" : st === "rusty" ? "#c07a3a" : color,
         },
       });
     }
@@ -240,6 +252,51 @@ export class MapView {
     } else this.fit();
     if (selected) this.cy.$id(selected).select();
     this.sky.draw();
+  }
+
+  /** Вернуть вид с прошлого запуска (если карта не пустая). */
+  restoreView() {
+    try {
+      const v = JSON.parse(localStorage.getItem(`wb.view.${this.mode}`) ?? "null");
+      if (v && this.cy.nodes().length) {
+        this.cy.viewport({ zoom: v.z, pan: { x: v.x, y: v.y } });
+        this.camera.syncZoom();
+      }
+    } catch {
+      /* старый формат — просто вписываем */
+    }
+  }
+
+  /** Подсказка при наведении на звезду: название, статус, коротко о теме. */
+  private tooltip(container: HTMLElement) {
+    const tip = document.createElement("div");
+    tip.className = "tip";
+    container.appendChild(tip);
+    let timer = 0;
+    this.cy.on("mouseover", "node", (e) => {
+      const n = e.target;
+      n.addClass("hover");
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        const d = n.data();
+        const st = d.status as NodeStatus;
+        tip.innerHTML = `<b>${escHtml(d.title)}</b><span class="s st-${st}">${STATUS_LABEL[st]}</span>${d.summary ? `<p>${escHtml(d.summary)}</p>` : ""}`;
+        const p = n.renderedPosition();
+        const w = container.clientWidth;
+        tip.style.left = Math.min(p.x + 16, w - 270) + "px";
+        tip.style.top = p.y + 14 + "px";
+        tip.classList.add("on");
+      }, 280);
+    });
+    this.cy.on("mouseout", "node", (e) => {
+      e.target.removeClass("hover");
+      clearTimeout(timer);
+      tip.classList.remove("on");
+    });
+    this.cy.on("viewport tapstart", () => {
+      clearTimeout(timer);
+      tip.classList.remove("on");
+    });
   }
 
   fit(animate = false) {
@@ -285,3 +342,14 @@ function mix(a: string, b: string, k: number): string {
   const [x, y] = [p(a), p(b)];
   return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, "0")).join("");
 }
+
+const STATUS_LABEL: Record<NodeStatus, string> = {
+  locked: "🔒 заперто — сначала пререквизиты",
+  available: "◯ доступно — можно проходить",
+  weak: "⚠ просело — стоит подтянуть",
+  mastered: "★ закрыто",
+  rusty: "⟳ пора повторить",
+};
+
+const escHtml = (s: unknown) =>
+  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);

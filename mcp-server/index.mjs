@@ -42,7 +42,7 @@ function save(v) {
 }
 const ok = (x) => ({ content: [{ type: "text", text: typeof x === "string" ? x : JSON.stringify(x, null, 2) }] });
 const uid = (p) => `${p}_${Math.random().toString(36).slice(2, 9)}`;
-const PALETTE = ["#7c9cff", "#ffb86b", "#6be4a3", "#ff7aa8", "#c49bff", "#5fd3e6", "#e8d36b"];
+const PALETTE = ["#8ea7d9", "#e0b07a", "#86c9a5", "#d88fa8", "#b39ddb", "#74bfcf", "#d9c97c"];
 
 function createsCycle(edges, from, to) {
   const stack = [to];

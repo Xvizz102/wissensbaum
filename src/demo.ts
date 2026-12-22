@@ -5,9 +5,9 @@ export function demoVault(): Vault {
   return {
     version: 1,
     subjects: [
-      { id: "mathe", title: "Mathematik", color: "#7c9cff" },
-      { id: "bwl", title: "BWL", color: "#ffb86b" },
-      { id: "inf", title: "Informatik", color: "#6be4a3" },
+      { id: "mathe", title: "Mathematik", color: "#8ea7d9" },
+      { id: "bwl", title: "BWL", color: "#e0b07a" },
+      { id: "inf", title: "Informatik", color: "#86c9a5" },
     ],
     nodes: [
       { id: "mathe.k1", subjectId: "mathe", kind: "chapter", title: "Kapitel 1 · Funktionen", summary: "Что нужно знать: числа, переменные, координатная плоскость.", content: "", keywords: ["Funktion"], sources: [] },
