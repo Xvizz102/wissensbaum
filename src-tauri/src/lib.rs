@@ -104,6 +104,7 @@ pub fn run() {
             updater::download_update,
             updater::restart_to_update,
             updater::open_url,
+            updater::update_status,
             read_vault,
             write_vault,
             vault_path,

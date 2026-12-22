@@ -17,7 +17,7 @@ export async function openSettings(app: App, onLang: () => void) {
   );
   modal.innerHTML = `
     <div class="sheet settings">
-      <header><h2>⚙ ${t("settings")}</h2><button class="btn ghost x">✕</button></header>
+      <header><h2>⚙ ${t("settings")} <span class="muted ver"></span></h2><button class="btn ghost x">✕</button></header>
       <form>
         <label>${t("lang")}
           <select name="lang">${["ru", "de", "en"].map((l) => `<option ${s.lang === l ? "selected" : ""}>${l}</option>`).join("")}</select>
@@ -57,6 +57,8 @@ export async function openSettings(app: App, onLang: () => void) {
       </form>
     </div>`;
   document.body.appendChild(modal);
+  if ("__TAURI_INTERNALS__" in window)
+    import("@tauri-apps/api/app").then(({ getVersion }) => getVersion()).then((v) => (modal.querySelector(".ver")!.textContent = "v" + v)).catch(() => {});
   const form = modal.querySelector("form")!;
   const sync = () => {
     const p = (form.elements.namedItem("provider") as HTMLSelectElement).value;

@@ -13,7 +13,7 @@ use tauri::{AppHandle, Manager, State};
 const REPO: &str = "Xvizz102/wissensbaum";
 
 #[derive(Default)]
-pub struct Pending(pub Mutex<Option<PathBuf>>);
+pub struct Pending(pub Mutex<Option<PathBuf>>, pub Mutex<Option<String>>);
 
 #[derive(serde::Serialize)]
 pub struct UpdateInfo {
@@ -85,7 +85,15 @@ pub async fn download_update(pending: State<'_, Pending>) -> Result<bool, String
         return Ok(false);
     }
     let rel = latest().await?;
-    let suffix = if cfg!(windows) { "-setup.exe" } else { ".AppImage" };
+    // Если стоит MSI-версия (Program Files) — обновляем тоже через MSI, иначе NSIS.
+    let in_program_files = std::env::current_exe()
+        .map(|p| p.to_string_lossy().to_lowercase().contains("program files"))
+        .unwrap_or(false);
+    let suffix = if cfg!(windows) {
+        if in_program_files { ".msi" } else { "-setup.exe" }
+    } else {
+        ".AppImage"
+    };
     let asset = rel["assets"]
         .as_array()
         .and_then(|a| a.iter().find(|x| x["name"].as_str().is_some_and(|n| n.ends_with(suffix))))
@@ -121,34 +129,89 @@ pub async fn download_update(pending: State<'_, Pending>) -> Result<bool, String
         p
     };
     *pending.0.lock().unwrap() = Some(path);
+    *pending.1.lock().unwrap() = rel["tag_name"].as_str().map(|t| t.trim_start_matches('v').to_string());
     Ok(true)
 }
 
 /// Запускает применение обновления. relaunch — открыть приложение снова после установки.
 pub fn apply(app: &AppHandle, relaunch: bool) {
     let Some(path) = app.state::<Pending>().0.lock().unwrap().take() else { return };
-    let exe = std::env::current_exe().ok();
+    // Метка «ждём версию X»: при следующем запуске проверим, что обновление встало.
+    let _ = mark_pending(app);
     #[cfg(windows)]
     {
-        use std::os::windows::process::CommandExt;
-        const DETACHED: u32 = 0x0000_0008 | 0x0800_0000; // DETACHED_PROCESS | CREATE_NO_WINDOW
-        // Ждём, пока приложение закроется, тихо ставим, при необходимости запускаем заново.
-        let mut script = format!("timeout /t 2 /nobreak >nul & \"{}\" /S", path.display());
-        if relaunch {
-            if let Some(exe) = &exe {
-                script.push_str(&format!(" & start \"\" \"{}\"", exe.display()));
+        // Установщик запускаем напрямую, без cmd: раньше путь в кавычках ломался
+        // при передаче через `cmd /C`, и установка молча не происходила.
+        // /S — тихо, /UPDATE — поверх текущей версии без удаления, /R — открыть приложение после.
+        // Запущенное приложение установщик закрывает сам.
+        let is_msi = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("msi"));
+        let mut cmd = if is_msi {
+            let mut c = std::process::Command::new("msiexec");
+            c.arg("/i").arg(&path).args(["/passive", "/norestart"]);
+            c
+        } else {
+            let mut c = std::process::Command::new(&path);
+            c.args(["/S", "/UPDATE"]);
+            if relaunch {
+                c.arg("/R");
             }
+            c
+        };
+        if let Err(e) = cmd.spawn() {
+            log(app, &format!("не удалось запустить установщик {}: {e}", path.display()));
+        } else {
+            log(app, &format!("запущен установщик {}", path.display()));
         }
-        let _ = std::process::Command::new("cmd").args(["/C", &script]).creation_flags(DETACHED).spawn();
     }
     #[cfg(not(windows))]
     {
-        let _ = exe;
         // AppImage уже подменён при скачивании — остаётся только перезапуск.
         if relaunch {
             let _ = std::process::Command::new(&path).spawn();
         }
     }
+}
+
+fn data_file(app: &AppHandle, name: &str) -> Option<PathBuf> {
+    let d = app.path().app_data_dir().ok()?;
+    std::fs::create_dir_all(&d).ok()?;
+    Some(d.join(name))
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+fn log(app: &AppHandle, msg: &str) {
+    if let Some(p) = data_file(app, "update.log") {
+        use std::io::Write;
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(p) {
+            let _ = writeln!(f, "{msg}");
+        }
+    }
+}
+
+fn mark_pending(app: &AppHandle) -> Option<()> {
+    let v = app.state::<Pending>().1.lock().unwrap().clone()?;
+    std::fs::write(data_file(app, "update-pending")?, v).ok()
+}
+
+#[derive(serde::Serialize)]
+pub struct UpdateStatus {
+    current: String,
+    /// Версия, которую пытались поставить в прошлый раз (если была).
+    expected: Option<String>,
+    ok: bool,
+}
+
+/// Вызывается при запуске: встало ли прошлое обновление.
+#[tauri::command]
+pub fn update_status(app: AppHandle) -> UpdateStatus {
+    let current = env!("CARGO_PKG_VERSION").to_string();
+    let expected = data_file(&app, "update-pending").and_then(|p| {
+        let v = std::fs::read_to_string(&p).ok();
+        let _ = std::fs::remove_file(p);
+        v
+    });
+    let ok = expected.as_deref().map_or(true, |e| parse(e) <= parse(&current));
+    UpdateStatus { current, expected, ok }
 }
 
 #[tauri::command]
