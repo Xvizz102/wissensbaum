@@ -1,6 +1,15 @@
 type Dict = Record<string, string>;
 
 const ru: Dict = {
+  chk_tab: "Проверка", chk_title: "Проверочные тесты", chk_sub: "Один тест на предмет, темы идут по порядку. Верно ответил на все вопросы темы — она закрывается и открывает следующие. Можно бросить в любой момент: отвеченное сохранится.",
+  chk_no_subjects: "Предметов пока нет. Сначала наполни карту через главный чат.", chk_topics: "тем закрыто", chk_questions: "вопросов",
+  chk_answered: "отвечено", chk_right: "верно", chk_start: "Начать", chk_continue: "Продолжить", chk_done: "Пройден", chk_reset: "Заново",
+  chk_reset_sure: "Точно? Ответы сотрутся", chk_no_test: "Проверочного теста пока нет", chk_ask_ai: "Попросить ИИ составить",
+  chk_ask_text: "Составь проверочный тест (scope=\"subject\") по предмету «{s}»: по 1–3 вопроса на каждую тему, по порядку глав и тем.",
+  chk_stop: "Закончить", chk_type: "Твой ответ…", chk_check: "Проверить", chk_idk: "Не знаю", chk_next: "Дальше", chk_wrong: "неверно",
+  chk_closed: "Тема закрыта", chk_self: "Сверь с эталоном и отметь честно", chk_saved: "Сохранено, продолжишь когда захочешь",
+  chk_all_done: "Тест пройден до конца", chk_closed_n: "Закрыто тем", chk_opened_n: "открылось новых", chk_none_closed: "В этот раз ни одна тема не закрылась.",
+  chk_back: "К предметам", chk_show_map: "Показать на карте",
   map: "Карта", list: "Общий список", chat: "Главный чат", node: "Узел", settings: "Настройки",
   all_subjects: "Все предметы", send: "Отправить", attach: "Файл", thinking: "Строю карту…",
   chat_ph: "Вставь конспект или главу, задай вопрос… (Enter — отправить, Shift+Enter — новая строка)",
@@ -33,6 +42,14 @@ const ru: Dict = {
 };
 
 const de: Dict = {
+  chk_tab: "Einstufung", chk_title: "Einstufungstests", chk_sub: "Ein Test pro Fach, Themen der Reihe nach. Alle Fragen eines Themas richtig: das Thema ist geschafft. Jederzeit abbrechen, Antworten bleiben gespeichert.",
+  chk_no_subjects: "Noch keine Fächer.", chk_topics: "Themen geschafft", chk_questions: "Fragen", chk_answered: "beantwortet", chk_right: "richtig",
+  chk_start: "Starten", chk_continue: "Weiter", chk_done: "Fertig", chk_reset: "Neu", chk_reset_sure: "Sicher? Antworten werden gelöscht",
+  chk_no_test: "Noch kein Einstufungstest", chk_ask_ai: "KI erstellen lassen",
+  chk_ask_text: "Erstelle einen Einstufungstest (scope=\"subject\") für das Fach «{s}»: 1–3 Fragen pro Thema, in Reihenfolge.",
+  chk_stop: "Beenden", chk_type: "Deine Antwort…", chk_check: "Prüfen", chk_idk: "Weiß nicht", chk_next: "Weiter", chk_wrong: "falsch",
+  chk_closed: "Thema geschafft", chk_self: "Mit der Musterlösung vergleichen", chk_saved: "Gespeichert", chk_all_done: "Test abgeschlossen",
+  chk_closed_n: "Geschaffte Themen", chk_opened_n: "neu offen", chk_none_closed: "Diesmal kein Thema geschafft.", chk_back: "Zu den Fächern", chk_show_map: "Auf der Karte zeigen",
   ...ru,
   map: "Karte", list: "Gesamtliste", chat: "Haupt-Chat", node: "Knoten", settings: "Einstellungen",
   all_subjects: "Alle Fächer", send: "Senden", attach: "Datei", thinking: "Baue Karte…",
@@ -61,6 +78,14 @@ const de: Dict = {
 };
 
 const en: Dict = {
+  chk_tab: "Check", chk_title: "Placement tests", chk_sub: "One test per subject, topics in order. Answer all questions of a topic right and it's mastered. Stop any time, answers are kept.",
+  chk_no_subjects: "No subjects yet.", chk_topics: "topics mastered", chk_questions: "questions", chk_answered: "answered", chk_right: "right",
+  chk_start: "Start", chk_continue: "Continue", chk_done: "Done", chk_reset: "Restart", chk_reset_sure: "Sure? Answers will be erased",
+  chk_no_test: "No placement test yet", chk_ask_ai: "Ask AI to write it",
+  chk_ask_text: "Write a placement test (scope=\"subject\") for the subject «{s}»: 1–3 questions per topic, in order.",
+  chk_stop: "Finish", chk_type: "Your answer…", chk_check: "Check", chk_idk: "Don't know", chk_next: "Next", chk_wrong: "wrong",
+  chk_closed: "Topic mastered", chk_self: "Compare with the reference", chk_saved: "Saved", chk_all_done: "Test complete",
+  chk_closed_n: "Topics mastered", chk_opened_n: "newly open", chk_none_closed: "No topic mastered this time.", chk_back: "Back to subjects", chk_show_map: "Show on map",
   ...ru,
   map: "Map", list: "All topics", chat: "Main chat", node: "Node", settings: "Settings",
   all_subjects: "All subjects", send: "Send", attach: "File", thinking: "Building map…",

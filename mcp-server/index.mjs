@@ -215,18 +215,23 @@ const Question = z.object({
 server.registerTool(
   "upsert_test",
   {
-    description: "Комплексный тест темы (scope=topic) или итоговый тест главы (scope=chapter).",
+    description: "Комплексный тест темы (scope=topic), итоговый тест главы (scope=chapter) или проверочный тест всего предмета (scope=subject, nodeId = id предмета, вопросы по порядку тем, у каждого targetNodeIds = одна тема).",
     inputSchema: {
       id: z.string(),
       nodeId: z.string(),
-      scope: z.enum(["topic", "chapter"]),
+      scope: z.enum(["topic", "chapter", "subject"]),
       passThreshold: z.number().min(0).max(1).default(0.8),
       questions: z.array(Question).min(1),
     },
   },
   async (test) => {
     const v = load();
-    if (!v.nodes.find((n) => n.id === test.nodeId)) return ok(`Нет узла ${test.nodeId}`);
+    if (test.scope === "subject") {
+      if (!v.subjects.find((s) => s.id === test.nodeId)) return ok(`Нет предмета ${test.nodeId}`);
+      const own = new Set(v.nodes.filter((n) => n.subjectId === test.nodeId).map((n) => n.id));
+      const bad = test.questions.filter((q) => !q.targetNodeIds.length || q.targetNodeIds.some((id) => !own.has(id)));
+      if (bad.length) return ok(`Вопросы ${bad.map((q) => q.id).join(", ")} ссылаются на темы не из этого предмета`);
+    } else if (!v.nodes.find((n) => n.id === test.nodeId)) return ok(`Нет узла ${test.nodeId}`);
     const vectors = new Set(test.questions.map((q) => q.vector));
     v.tests = v.tests.filter((t) => t.id !== test.id);
     v.tests.push(test);

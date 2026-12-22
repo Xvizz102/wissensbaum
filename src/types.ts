@@ -72,7 +72,8 @@ export interface Question {
 export interface Test {
   id: string;
   nodeId: string;
-  scope: "topic" | "chapter";
+  /** subject — проверочный тест всего предмета (вкладка «Проверка»), nodeId = id предмета. */
+  scope: "topic" | "chapter" | "subject";
   passThreshold: number; // 0..1
   questions: Question[];
 }
@@ -101,6 +102,16 @@ export interface Vault {
   tests: Test[];
   attempts: Attempt[];
   chat: ChatMessage[];
+  /** Ответы проверочных тестов по предметам: можно бросить и продолжить. */
+  placement?: Record<string, PlacementState>;
+}
+
+export interface PlacementState {
+  /** questionId → ответил верно */
+  answers: Record<string, boolean>;
+  /** Темы, закрытые этой проверкой. */
+  closed: string[];
+  updatedAt: string;
 }
 
 export type ProviderKind = "anthropic" | "openai" | "none";

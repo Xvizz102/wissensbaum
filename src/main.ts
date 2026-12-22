@@ -8,6 +8,7 @@ import { stats, statusOf } from "./progress";
 import { renderChat } from "./ui/chat";
 import { renderPanel } from "./ui/panel";
 import { renderList } from "./ui/list";
+import { renderCheck, isRunningCheck } from "./ui/check";
 import { openSettings } from "./ui/settings";
 import { openPalette, openShortcuts } from "./ui/palette";
 import { renderWelcome } from "./ui/welcome";
@@ -40,9 +41,10 @@ async function boot() {
     </header>
     <main>
       <section class="left">
-        <div class="tabs"><button data-view="map" class="on"></button><button data-view="list"></button></div>
+        <div class="tabs"><button data-view="map" class="on"></button><button data-view="list"></button><button data-view="check"></button></div>
         <div class="map"></div>
         <div class="listview" hidden></div>
+        <div class="checkview" hidden></div>
         <div class="welcome-slot"></div>
         <div class="legend"></div>
       </section>
@@ -124,6 +126,7 @@ async function boot() {
     q(".mode").textContent = map.mode === "stars" ? t("tree_view") : t("star_view");
     q('[data-view="map"]').textContent = t("map");
     q('[data-view="list"]').textContent = t("list");
+    q('[data-view="check"]').textContent = t("chk_tab");
     q('[data-side="chat"]').textContent = t("chat");
     q('[data-side="node"]').textContent = t("node");
     q(".legend").innerHTML = ["available", "mastered", "rusty", "weak", "locked"]
@@ -161,18 +164,23 @@ async function boot() {
     chip.textContent = `⟳ ${t("review_today")}: ${rq}`;
     map.render(app.vault, app.subject, app.selected);
     renderWelcome(q(".welcome-slot"), app);
-    q(".legend").hidden = app.vault.nodes.length === 0;
+    q(".legend").hidden = q(".map").hidden || app.vault.nodes.length === 0;
     renderPanel(q(".panel"), app);
     if (!q(".listview").hidden) renderList(q(".listview"), app);
+    if (!q(".checkview").hidden && !isRunningCheck()) renderCheck(q(".checkview"), app);
   }
 
-  function view(v: "map" | "list") {
-    q('[data-view="map"]').classList.toggle("on", v === "map");
-    q('[data-view="list"]').classList.toggle("on", v === "list");
+  function view(v: "map" | "list" | "check") {
+    for (const k of ["map", "list", "check"]) q(`[data-view="${k}"]`).classList.toggle("on", v === k);
     q(".map").hidden = v !== "map";
     q(".listview").hidden = v !== "list";
+    q(".checkview").hidden = v !== "check";
+    q(".legend").hidden = v !== "map" || app.vault.nodes.length === 0;
+    q(".welcome-slot").hidden = v !== "map";
     if (v === "list") renderList(q(".listview"), app);
+    else if (v === "check") renderCheck(q(".checkview"), app);
     else map.cy.resize();
+    LS.set("view", v);
   }
   function side(s: "chat" | "node") {
     q('[data-side="chat"]').classList.toggle("on", s === "chat");
@@ -264,7 +272,9 @@ async function boot() {
   setSide(LS.get("sideOpen") !== "0");
   side((LS.get("side") as "chat" | "node") === "node" ? "node" : "chat");
   rerender();
-  map.restoreView(); // вернуть масштаб и положение с прошлого запуска
+  map.restoreView();
+  const lastView = LS.get("view");
+  if (lastView === "list" || lastView === "check") view(lastView); // вернуть масштаб и положение с прошлого запуска
   lastWrite = await vaultMtime();
 
   // Если карту поменял внешний агент через MCP — перечитываем.
