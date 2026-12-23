@@ -40,22 +40,22 @@ export function renderPanel(root: HTMLElement, app: App) {
 
   root.innerHTML = `
     <div class="node-head" style="--c:${subj?.color ?? "#888"}">
-      <div class="subj">${esc(subj?.title)} · ${n.kind === "chapter" ? "глава" : "тема"}</div>
+      <div class="subj">${esc(subj?.title)} · ${n.kind === "chapter" ? t("kind_chapter") : t("kind_topic")}</div>
       <h2>${esc(n.title)}</h2>
       <span class="badge st-${st}">${t(st)}</span>
-      ${n.reviewIntervalDays && n.masteredAt ? `<span class="muted">повтор каждые ${n.reviewIntervalDays} дн.</span>` : ""}
-      ${lastAttempt ? `<span class="muted">последний тест: ${Math.round(lastAttempt.score * 100)}%</span>` : ""}
+      ${n.reviewIntervalDays && n.masteredAt ? `<span class="muted">${t("review_every", { n: n.reviewIntervalDays })}</span>` : ""}
+      ${lastAttempt ? `<span class="muted">${t("last_test")}: ${Math.round(lastAttempt.score * 100)}%</span>` : ""}
     </div>
-    <div class="actions"><button class="btn primary" data-act="open">${n.kind === "chapter" ? "📚 Открыть главу" : "📖 Открыть урок"}</button>${action}</div>
+    <div class="actions"><button class="btn primary" data-act="open">${n.kind === "chapter" ? t("open_chapter") : t("open_lesson")}</button>${action}</div>
     ${n.summary ? `<p class="summary">${esc(n.summary)}</p>` : ""}
     ${n.content ? `<div class="content">${md(n.content)}</div>` : ""}
     ${pre.length ? `<h4>${t("needs")}</h4><div class="chips">${pre.map(chip).join("")}</div>` : ""}
-    ${kids.length ? `<h4>Ветки</h4><div class="chips">${kids.map(chip).join("")}</div>` : ""}
+    ${kids.length ? `<h4>${t("branches")}</h4><div class="chips">${kids.map(chip).join("")}</div>` : ""}
     ${unlocks.length ? `<h4>${t("unlocks")}</h4><div class="chips">${unlocks.map(chip).join("")}</div>` : ""}
     ${links.length ? `<h4>${t("links")}</h4>${links.map((e) => {
       const other = byId(app, e.from === n.id ? e.to : e.from);
       const os = v.subjects.find((s) => s.id === other?.subjectId);
-      return other ? `<div class="link-row"><span class="dir">${e.from === n.id ? "→ используется в" : "← опирается на"}</span> ${chip(other)} <span class="muted">${esc(os?.title)}</span>${e.evidence ? `<blockquote>${esc(e.evidence)}</blockquote>` : ""}</div>` : "";
+      return other ? `<div class="link-row"><span class="dir">${e.from === n.id ? t("used_in") : t("relies_on")}</span> ${chip(other)} <span class="muted">${esc(os?.title)}</span>${e.evidence ? `<blockquote>${esc(e.evidence)}</blockquote>` : ""}</div>` : "";
     }).join("")}` : ""}
     ${n.keywords.length ? `<h4>${t("keywords")}</h4><div class="kw">${n.keywords.map((k) => `<span>${esc(k)}</span>`).join("")}</div>` : ""}
     ${n.sources.length ? `<h4>${t("sources")}</h4><ul>${n.sources.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}

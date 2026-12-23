@@ -173,6 +173,8 @@ export type ProviderKind = "anthropic" | "openai" | "none";
 
 export interface Settings {
   lang: "ru" | "de" | "en";
+  /** Версия выбора языка (2 = немецкий по умолчанию с v0.8). */
+  langV?: number;
   provider: ProviderKind;
   anthropic: { apiKey: string; model: string };
   openai: { apiKey: string; model: string; baseUrl: string };

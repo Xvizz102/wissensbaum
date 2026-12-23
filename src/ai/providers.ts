@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { Settings } from "../types";
 import { postJson } from "../store";
 
@@ -14,7 +15,7 @@ export interface ChatTurn {
  */
 export async function complete(s: Settings, system: string, turns: ChatTurn[], maxTokens = 8000): Promise<string> {
   if (s.provider === "anthropic") {
-    if (!s.anthropic.apiKey) throw new Error("Нет API-ключа Anthropic (Настройки)");
+    if (!s.anthropic.apiKey) throw new Error(t("err_no_key"));
     const r = await postJson(
       "https://api.anthropic.com/v1/messages",
       {
@@ -41,7 +42,7 @@ export async function complete(s: Settings, system: string, turns: ChatTurn[], m
     const j = JSON.parse(r.body);
     return j.choices?.[0]?.message?.content ?? "";
   }
-  throw new Error("ИИ не подключён. Открой ⚙ Настройки или подключи агента через MCP.");
+  throw new Error(t("err_no_ai"));
 }
 
 /** Достаёт JSON из ответа модели, даже если она обернула его в ```json. */
@@ -50,6 +51,6 @@ export function extractJson<T>(text: string): T {
   const raw = fenced ? fenced[1] : text;
   const start = raw.indexOf("{");
   const end = raw.lastIndexOf("}");
-  if (start < 0 || end < 0) throw new Error("Модель не вернула JSON");
+  if (start < 0 || end < 0) throw new Error(t("err_no_json"));
   return JSON.parse(raw.slice(start, end + 1));
 }

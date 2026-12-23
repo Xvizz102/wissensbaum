@@ -31,7 +31,7 @@ async function boot() {
   root.innerHTML = `
     <header class="top">
       <div class="logo"><i></i>Wissensbaum</div>
-      <select class="subject" title="Предмет"></select>
+      <select class="subject" title="${t("subject")}"></select>
       <button class="search-pill" title="Ctrl+K"><span data-t="search_any"></span><kbd>Ctrl K</kbd></button>
       <button class="learn-next" hidden></button>
       <div class="spacer"></div>
@@ -39,7 +39,7 @@ async function boot() {
       <div class="stats"></div>
       <button class="btn ghost mode"></button>
       <button class="btn ghost help" title="?">?</button>
-      <button class="btn ghost gear" title="Настройки">⚙</button>
+      <button class="btn ghost gear" title="${t("settings")}">⚙</button>
       <button class="btn ghost side-toggle" title="Ctrl+B"></button>
     </header>
     <main>
@@ -51,7 +51,7 @@ async function boot() {
         <div class="welcome-slot"></div>
         <div class="legend"></div>
       </section>
-      <div class="resizer" title="Потяни, чтобы изменить ширину"></div>
+      <div class="resizer" title="${t("drag_resize")}"></div>
       <aside class="right">
         <div class="tabs"><button data-side="chat" class="on"></button><button data-side="node"></button></div>
         <div class="chat"></div>

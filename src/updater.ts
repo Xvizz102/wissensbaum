@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { el, esc } from "./app";
 
 // Автообновление: при запуске проверяем GitHub Releases, качаем в фоне,
@@ -32,11 +33,11 @@ async function reportLastUpdate() {
   const bar = el("div", "update-bar");
   document.body.appendChild(bar);
   if (st.ok) {
-    bar.innerHTML = `✔ Обновлено до ${esc(st.current)}`;
+    bar.innerHTML = `${esc(t("up_done", { v: st.current }))}`;
     setTimeout(() => bar.remove(), 4000);
     return true;
   }
-  bar.innerHTML = `Не получилось обновиться до ${esc(st.expected)} автоматически (сейчас ${esc(st.current)}). <button class="btn primary small">Скачать вручную</button> <button class="btn ghost small x">✕</button>`;
+  bar.innerHTML = `${esc(t("up_fail", { e: st.expected ?? "", c: st.current }))} <button class="btn primary small">${esc(t("up_manual"))}</button> <button class="btn ghost small x">✕</button>`;
   bar.querySelector(".primary")!.addEventListener("click", () => invoke("open_url", { url: RELEASES }));
   bar.querySelector(".x")!.addEventListener("click", () => bar.remove());
   return false;
@@ -60,15 +61,15 @@ export function startUpdater() {
       const bar = el("div", "update-bar");
       document.body.appendChild(bar);
       if (!info.self_update) {
-        bar.innerHTML = `Вышла версия ${esc(info.latest)} (у тебя ${esc(info.current)}). <button class="btn">Открыть релиз</button> <button class="btn ghost x">✕</button>`;
+        bar.innerHTML = `${esc(t("up_new", { l: info.latest, c: info.current }))} <button class="btn">${esc(t("up_open"))}</button> <button class="btn ghost x">✕</button>`;
         bar.querySelector(".btn")!.addEventListener("click", () => invoke("open_url", { url: info.url }));
         bar.querySelector(".x")!.addEventListener("click", () => bar.remove());
         return;
       }
-      bar.textContent = `⬇ Скачиваю обновление ${info.latest}…`;
+      bar.textContent = t("up_dl", { l: info.latest });
       const ok = await invoke<boolean>("download_update");
       if (!ok) return bar.remove();
-      bar.innerHTML = `✔ Обновление ${esc(info.latest)} скачано и встанет при закрытии. <button class="btn primary">Перезапустить сейчас</button> <button class="btn ghost x">✕</button>`;
+      bar.innerHTML = `${esc(t("up_ready", { l: info.latest }))} <button class="btn primary">${esc(t("up_restart"))}</button> <button class="btn ghost x">✕</button>`;
       bar.querySelector(".primary")!.addEventListener("click", () => invoke("restart_to_update"));
       bar.querySelector(".x")!.addEventListener("click", () => bar.remove());
     } catch (e) {

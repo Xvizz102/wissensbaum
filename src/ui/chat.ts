@@ -57,7 +57,7 @@ export function renderChat(root: HTMLElement, app: App) {
   const updateHint = () => {
     const c = findCandidates(ta.value + "\n" + attached.map((a) => a.text).join("\n"));
     const files = attached.length ? `📄 ${attached.map((a) => a.name).join(", ")} · ` : "";
-    hint.textContent = files + (c.length ? `🔗 ${c.length} кандидат(ов) на связи по ключевым словам` : "");
+    hint.textContent = files + (c.length ? `🔗 ${c.length} ${t("link_cands")}` : "");
   };
   // Поле ввода растёт вместе с текстом.
   const grow = () => {
@@ -135,7 +135,7 @@ export function renderChat(root: HTMLElement, app: App) {
       } catch {
         /* модель ответила текстом — просто показываем */
       }
-      const tail = changes.length ? `\n\n<details><summary>Изменения карты: ${changes.length}</summary>\n\n${changes.map((c) => `- ${c}`).join("\n")}\n</details>` : "";
+      const tail = changes.length ? `\n\n<details><summary>${t("map_changes")}: ${changes.length}</summary>\n\n${changes.map((c) => `- ${c}`).join("\n")}\n</details>` : "";
       app.vault.chat.push({ role: "assistant", content: reply + tail, at: new Date().toISOString() });
       await app.persist();
       app.rerender();

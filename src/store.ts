@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import type { KEdge, Op, Settings, Vault } from "./types";
 
 // Работает и внутри Tauri (файлы на диске), и в обычном браузере (localStorage) —
@@ -20,7 +21,8 @@ export const emptyVault = (): Vault => ({
 });
 
 export const defaultSettings = (): Settings => ({
-  lang: "ru",
+  lang: "de",
+  langV: 2,
   provider: "none",
   anthropic: { apiKey: "", model: "claude-sonnet-5-5" },
   openai: { apiKey: "", model: "gpt-4o-mini", baseUrl: "https://api.openai.com/v1" },
@@ -37,7 +39,7 @@ export async function loadVault(): Promise<Vault> {
     return { ...emptyVault(), ...JSON.parse(raw) };
   } catch (e) {
     // Не затираем испорченный файл пустой картой — пусть человек увидит ошибку.
-    throw new Error(`Файл карты повреждён: ${(e as Error).message}`);
+    throw new Error(`${t("vault_broken")}: ${(e as Error).message}`);
   }
 }
 
@@ -65,6 +67,12 @@ export async function loadSettings(): Promise<Settings> {
   const d = defaultSettings();
   if (!raw) return d;
   const s = JSON.parse(raw);
+  // С v0.8 интерфейс по умолчанию немецкий: старые настройки переводим один раз, дальше выбор за человеком.
+  if (!s.langV) {
+    s.lang = "de";
+    s.langV = 2;
+    saveSettings({ ...d, ...s }).catch(() => {});
+  }
   return { ...d, ...s, anthropic: { ...d.anthropic, ...s.anthropic }, openai: { ...d.openai, ...s.openai } };
 }
 
@@ -95,7 +103,7 @@ export function applyOps(v: Vault, ops: Op[]): string[] {
       case "add_subject": {
         if (!v.subjects.find((s) => s.id === o.id)) {
           v.subjects.push({ id: o.id, title: o.title, color: o.color ?? pickColor(v.subjects.length) });
-          log.push(`+ предмет «${o.title}»`);
+          log.push(`+ ${t("subject")} «${o.title}»`);
         }
         break;
       }
@@ -117,20 +125,20 @@ export function applyOps(v: Vault, ops: Op[]): string[] {
             sources: o.sources ?? [],
             ...stripUndef({ goals: o.goals, minutes: o.minutes, examples: o.examples, tasks: o.tasks }),
           });
-          log.push(`+ ${o.kind === "chapter" ? "глава" : "тема"} «${o.title}»`);
+          log.push(`+ ${o.kind === "chapter" ? t("kind_chapter") : t("kind_topic")} «${o.title}»`);
         }
         break;
       }
       case "add_edge": {
         if (!v.nodes.find((n) => n.id === o.from) || !v.nodes.find((n) => n.id === o.to)) break;
         if (o.type === "prereq" && createsCycle(v.edges, o.from, o.to)) {
-          log.push(`! пропущен цикл ${o.from} → ${o.to}`);
+          log.push(`! ${t("cycle_skipped")} ${o.from} → ${o.to}`);
           break;
         }
         const ex = v.edges.find((e) => e.from === o.from && e.to === o.to);
         if (ex) Object.assign(ex, { type: o.type, evidence: o.evidence, keyword: o.keyword });
         else v.edges.push({ id: uid("e"), from: o.from, to: o.to, type: o.type, evidence: o.evidence, keyword: o.keyword });
-        log.push(`${o.type === "prereq" ? "⟶ пререквизит" : "⇢ связь"} ${o.from} → ${o.to}`);
+        log.push(`${o.type === "prereq" ? "⟶ " + t("prereq") : "⇢ " + t("link")} ${o.from} → ${o.to}`);
         break;
       }
       case "remove_edge": {
@@ -140,7 +148,7 @@ export function applyOps(v: Vault, ops: Op[]): string[] {
       case "upsert_test": {
         v.tests = v.tests.filter((t) => t.id !== o.test.id);
         v.tests.push(o.test);
-        log.push(`✎ тест (${o.test.questions.length} вопр.) для ${o.test.nodeId}`);
+        log.push(`✎ ${t("test_word")} (${o.test.questions.length}) → ${o.test.nodeId}`);
         break;
       }
     }

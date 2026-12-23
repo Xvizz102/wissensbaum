@@ -106,9 +106,9 @@ export function openShortcuts() {
     ["<kbd>Ctrl</kbd> <kbd>B</kbd>", t("k_panel")],
     ["<kbd>Ctrl</kbd> <kbd>,</kbd>", t("settings")],
     ["<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd>", t("k_move")],
-    ["<kbd>+</kbd> <kbd>−</kbd> / колесо", t("k_zoom")],
+    ["<kbd>+</kbd> <kbd>−</kbd> / " + t("k_wheel"), t("k_zoom")],
     ["<kbd>0</kbd>", t("cmd_fit")],
-    ["двойной клик", t("k_dbl")],
+    [t("k_dblclick"), t("k_dbl")],
     ["<kbd>Esc</kbd>", t("k_esc")],
     ["<kbd>Enter</kbd> / <kbd>Shift</kbd> <kbd>Enter</kbd>", t("k_enter")],
   ];

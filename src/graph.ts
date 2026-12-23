@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import cytoscape, { type Core, type StylesheetJson } from "cytoscape";
 // @ts-expect-error — у плагина нет типов
 import dagre from "cytoscape-dagre";
@@ -238,8 +239,8 @@ export class MapView {
       const es = examStatus(v);
       const g = examGate(v);
       els.push({ group: "nodes", data: {
-        id: HUB, kind: "hub", title: "КР", status: es === "none" ? "locked" : es, exam: es,
-        summary: es === "none" ? "Заданий КР пока нет" : es === "mastered" ? "КР сдана ★" : `Допуск: сдано ${g.done} из ${g.total} контрольных`,
+        id: HUB, kind: "hub", title: t("hub_short"), status: es === "none" ? "locked" : es, exam: es,
+        summary: es === "none" ? t("hub_none") : es === "mastered" ? t("hub_done") : t("hub_gate", { d: g.done, t: g.total }),
       } });
       for (const e of lay.path) {
         const a = e.from === HUB ? "mastered" : statuses.get(e.from);
@@ -307,8 +308,8 @@ export class MapView {
         const d = n.data();
         const st = d.status as NodeStatus;
         tip.innerHTML = d.kind === "hub"
-          ? `<b>Итоговая КР по всем предметам</b><p>${escHtml(d.summary)}</p>`
-          : `<b>${escHtml(d.title)}</b><span class="s st-${st}">${STATUS_LABEL[st]}</span>${d.summary ? `<p>${escHtml(d.summary)}</p>` : ""}`;
+          ? `<b>${escHtml(t("ex_hub_tip"))}</b><p>${escHtml(d.summary)}</p>`
+          : `<b>${escHtml(d.title)}</b><span class="s st-${st}">${t("sl_" + st)}</span>${d.summary ? `<p>${escHtml(d.summary)}</p>` : ""}`;
         const p = n.renderedPosition();
         const w = container.clientWidth;
         tip.style.left = Math.min(p.x + 16, w - 270) + "px";
@@ -381,13 +382,6 @@ function mix(a: string, b: string, k: number): string {
   return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, "0")).join("");
 }
 
-const STATUS_LABEL: Record<NodeStatus, string> = {
-  locked: "🔒 заперто — сначала пререквизиты",
-  available: "◯ доступно — можно проходить",
-  weak: "⚠ просело — стоит подтянуть",
-  mastered: "★ закрыто",
-  rusty: "⟳ пора повторить",
-};
 
 const escHtml = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);

@@ -11,7 +11,7 @@ export async function openSettings(app: App, onLang: () => void) {
   const path = await vaultPath();
   const modal = el("div", "modal");
   const mcpJson = JSON.stringify(
-    { mcpServers: { wissensbaum: { command: "node", args: ["<путь-к-репо>/mcp-server/index.mjs"], env: { WISSENSBAUM_VAULT: path } } } },
+    { mcpServers: { wissensbaum: { command: "node", args: [`<${t("repo_path")}>/mcp-server/index.mjs`], env: { WISSENSBAUM_VAULT: path } } } },
     null,
     2,
   );
@@ -20,13 +20,13 @@ export async function openSettings(app: App, onLang: () => void) {
       <header><h2>⚙ ${t("settings")} <span class="muted ver"></span></h2><button class="btn ghost x">✕</button></header>
       <form>
         <label>${t("lang")}
-          <select name="lang">${["ru", "de", "en"].map((l) => `<option ${s.lang === l ? "selected" : ""}>${l}</option>`).join("")}</select>
+          <select name="lang">${([["de", "Deutsch"], ["ru", "Русский"], ["en", "English"]] as const).map(([l, n]) => `<option value="${l}" ${s.lang === l ? "selected" : ""}>${n}</option>`).join("")}</select>
         </label>
         <label>${t("provider")}
           <select name="provider">
             <option value="none" ${s.provider === "none" ? "selected" : ""}>${t("none")}</option>
             <option value="anthropic" ${s.provider === "anthropic" ? "selected" : ""}>Claude (Anthropic API)</option>
-            <option value="openai" ${s.provider === "openai" ? "selected" : ""}>OpenAI-совместимый (OpenAI, OpenRouter, Ollama, LM Studio…)</option>
+            <option value="openai" ${s.provider === "openai" ? "selected" : ""}>${t("openai_compat")} (OpenAI, OpenRouter, Ollama, LM Studio…)</option>
           </select>
         </label>
         <fieldset class="prov p-anthropic">
@@ -35,8 +35,8 @@ export async function openSettings(app: App, onLang: () => void) {
           <label>${t("model")}<input name="a_model" value="${esc(s.anthropic.model)}"></label>
         </fieldset>
         <fieldset class="prov p-openai">
-          <legend>OpenAI-совместимый</legend>
-          <label>${t("base_url")}<input name="o_url" value="${esc(s.openai.baseUrl)}" placeholder="http://localhost:11434/v1 для Ollama"></label>
+          <legend>${t("openai_compat")}</legend>
+          <label>${t("base_url")}<input name="o_url" value="${esc(s.openai.baseUrl)}" placeholder="http://localhost:11434/v1 ${t("ollama_ph")}"></label>
           <label>${t("api_key")}<input name="o_key" type="password" value="${esc(s.openai.apiKey)}"></label>
           <label>${t("model")}<input name="o_model" value="${esc(s.openai.model)}"></label>
         </fieldset>
@@ -44,7 +44,7 @@ export async function openSettings(app: App, onLang: () => void) {
         <label>${t("first_review")}<input name="review" type="number" min="1" value="${s.firstReviewDays}"></label>
         <details>
           <summary>🔌 ${t("mcp_title")}</summary>
-          <p class="muted">Агент (Claude Desktop, Claude Code, Cursor…) сам строит карту через MCP-сервер из папки <code>mcp-server/</code>. Приложение подхватит изменения файла автоматически. Конфиг для клиента:</p>
+          <p class="muted">${t("mcp_help")}</p>
           <pre>${esc(mcpJson)}</pre>
         </details>
         <div class="muted">${t("vault")}: <code>${esc(path)}</code></div>
@@ -86,7 +86,7 @@ export async function openSettings(app: App, onLang: () => void) {
   modal.querySelector<HTMLButtonElement>('[data-a="clear"]')!.addEventListener("click", async (e) => {
     const b = e.currentTarget as HTMLButtonElement;
     if (!armed) {
-      b.textContent = "Точно очистить? Нажми ещё раз";
+      b.textContent = t("clear_sure");
       armed = window.setTimeout(() => {
         armed = 0;
         b.textContent = t("clear");
