@@ -3,7 +3,7 @@ import { esc } from "../app";
 import { t } from "../i18n";
 import { md } from "../md";
 import { chapterTestReady, isMastered, prereqsOf, statusOf, testFor } from "../progress";
-import { chapterOf, neighbours, nextInSubject, topicsInOrder } from "../path";
+import { chapterOf, neighbours, nextInSubject, supportsOf, topicsInOrder } from "../path";
 import { openTest } from "./testRunner";
 import { numMatch } from "../numbers";
 import { complete, extractJson } from "../ai/providers";
@@ -138,7 +138,11 @@ function theory(app: App, n: KNode, sec: HTMLElement) {
   const st = statusOf(v, n);
   const pre = prereqsOf(v, n.id).filter((p) => !isMastered(p));
   const empty = !n.content && !n.goals?.length && !n.examples?.length && !n.tasks?.length;
+  const sups = supportsOf(v, n.id);
+  const main = n.support && n.supportFor ? v.nodes.find((x) => x.id === n.supportFor) : undefined;
   sec.innerHTML = `
+    ${main ? `<div class="ls-sup">🧩 ${esc(t("support_for"))} <a data-go="${esc(main.id)}">${esc(main.title)}</a> · <span class="muted">${esc(t("support_optional"))}</span></div>` : ""}
+    ${sups.length ? `<div class="ls-sup">💡 ${esc(t("support_hard"))} ${sups.map((x) => `<a data-go="${esc(x.id)}">${esc(x.title)}</a>${isMastered(x) ? " ★" : ""}`).join(", ")}</div>` : ""}
     ${st === "locked" && pre.length ? `<div class="ls-lock">🔒 ${esc(t("ls_locked"))} ${pre.map((p) => `<a data-go="${esc(p.id)}">${esc(p.title)}</a>`).join(", ")}</div>` : ""}
     ${n.goals?.length ? `<div class="ls-goals"><h3>${esc(t("ls_goals"))}</h3><ul>${n.goals.map((g) => `<li>${md(g, true)}</li>`).join("")}</ul></div>` : ""}
     ${n.summary && !n.content ? `<p class="ls-lead">${md(n.summary, true)}</p>` : ""}
@@ -345,12 +349,13 @@ function afterTest(app: App, n: KNode, sec: HTMLElement, a: Attempt | null) {
 
 function renderChapter(app: App, ch: KNode) {
   const v = app.vault;
-  const topics = topicsInOrder(v, ch.id);
+  const all = topicsInOrder(v, ch.id);
+  const topics = all.filter((x) => !x.support);
   const next = nextInSubject(v, ch.subjectId);
   const doneN = topics.filter(isMastered).length;
   const test = testFor(v, ch.id);
   const ready = chapterTestReady(v, ch);
-  const total = topics.reduce((s, x) => s + (x.minutes ?? 0), 0);
+  const total = all.reduce((s, x) => s + (x.minutes ?? 0), 0);
   const depth = (x: KNode) => {
     let d = 0;
     for (let p = x; p.parentId && p.parentId !== ch.id && d < 10; d++) p = v.nodes.find((y) => y.id === p.parentId)!;
@@ -370,8 +375,14 @@ function renderChapter(app: App, ch: KNode) {
         ${ch.goals?.length ? `<div class="ls-goals"><h3>${esc(t("ls_goals"))}</h3><ul>${ch.goals.map((g) => `<li>${md(g, true)}</li>`).join("")}</ul></div>` : ""}
         ${ch.content ? `<article class="md">${md(ch.content)}</article>` : ch.summary ? `<p class="ls-lead">${md(ch.summary, true)}</p>` : ""}
         <div class="ch-path">
-          ${topics.map((x, i) => {
+          ${all.map((x) => {
             const s = statusOf(v, x);
+            const i = topics.indexOf(x);
+            if (x.support) return `<button class="ch-row support st-${s}" data-go="${esc(x.id)}" style="--d:${depth(x) + 1}">
+              <span class="ch-dot">${s === "mastered" ? "★" : "＋"}</span>
+              <span class="ch-t"><span><span class="sup-tag">${esc(t("support_tag"))}</span> ${esc(x.title)}</span>${x.summary ? `<small>${esc(x.summary)}</small>` : ""}</span>
+              ${x.minutes ? `<span class="muted small">${x.minutes} ${esc(t("ls_min"))}</span>` : ""}
+            </button>`;
             const isNext = next?.id === x.id;
             return `<button class="ch-row st-${s} ${isNext ? "next" : ""}" data-go="${esc(x.id)}" style="--d:${depth(x)}">
               <span class="ch-dot">${s === "mastered" ? "★" : s === "locked" ? "🔒" : s === "weak" ? "!" : s === "rusty" ? "⟳" : i + 1}</span>

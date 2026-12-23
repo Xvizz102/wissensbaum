@@ -12,7 +12,7 @@ export function examParts(v: Vault): Test[] {
 /** Сколько контрольных уже сдано из нужных для допуска. */
 export function examGate(v: Vault) {
   const req = v.tests.filter((t) => t.scope === "topic" || t.scope === "chapter");
-  const nodes = req.map((t) => v.nodes.find((n) => n.id === t.nodeId)).filter((n) => !!n);
+  const nodes = req.map((t) => v.nodes.find((n) => n.id === t.nodeId)).filter((n) => !!n && !n.support);
   const done = nodes.filter((n) => isMastered(n!)).length;
   const bySubject = v.subjects.map((s) => {
     const own = nodes.filter((n) => n!.subjectId === s.id);

@@ -76,6 +76,8 @@ const STARS: StylesheetJson = [
   { selector: "node.next", style: { "border-color": "#e3c47a", "border-width": 4, "underlay-color": "#e3c47a", "underlay-opacity": 0.35, "underlay-padding": 12, color: "#f3e2b0", "font-weight": 700, "font-size": 12, "min-zoomed-font-size": 3, "z-index": 20 } },
   { selector: "node.flash", style: { "underlay-color": "#e8857f", "underlay-opacity": 0.8, "underlay-padding": 20 } },
   { selector: "node.hover", style: { "underlay-opacity": 0.5, "underlay-padding": 12, "underlay-color": "data(ring)" } },
+  { selector: "node[support]", style: { width: 13, height: 13, "border-width": 2, "font-size": 9, color: "#9aa3b5", "text-max-width": "90px", "border-style": "dashed", "min-zoomed-font-size": 11 } },
+  { selector: 'edge[type="support"]', style: { width: 1.5, "line-color": "#6c7486", "line-style": "dashed", "line-dash-pattern": [3, 4], "curve-style": "straight", opacity: 0.8 } },
   { selector: 'edge[type="path"]', style: { width: 3, "line-color": "#2c3342", "curve-style": "straight", "z-index": 1 } },
   { selector: 'edge[type="path"][state="open"]', style: { "line-color": "data(color)", opacity: 0.85, width: 3.5 } },
   { selector: 'edge[type="path"][state="lit"]', style: { "line-color": "#d9b866", width: 4.5, "z-index": 2 } },
@@ -228,7 +230,7 @@ export class MapView {
         group: "nodes",
         classes: next.has(n.id) ? "next" : "",
         data: {
-          id: n.id, title: n.title, summary: n.summary, label: TREE_ICON[st] + n.title, kind: n.kind, status: st,
+          id: n.id, title: n.title, summary: n.summary, ...(n.support ? { support: 1 } : {}), label: TREE_ICON[st] + n.title, kind: n.kind, status: st,
           fill: stars ? SKILL_FILL(st, color) : TREE_FILL[st], color,
           ring: stars ? SKILL_RING(st, color) : color,
           glow: st === "mastered" ? "#e3c47a" : st === "rusty" ? "#c07a3a" : st === "weak" ? "#e8857f" : color,
@@ -250,6 +252,8 @@ export class MapView {
         const color = subj(v.nodes.find((n) => n.id === e.to)?.subjectId ?? "")?.color ?? "#888";
         els.push({ group: "edges", data: { id: `p:${e.from}>${e.to}`, source: e.from, target: e.to, type: "path", state, color, ...(e.from === HUB ? { hub: 1 } : {}) } });
       }
+      for (const e of lay.support)
+        els.push({ group: "edges", data: { id: `s:${e.from}>${e.to}`, source: e.from, target: e.to, type: "support" } });
     } else {
       for (const n of nodes)
         if (n.parentId && ids.has(n.parentId))
@@ -309,7 +313,7 @@ export class MapView {
         const st = d.status as NodeStatus;
         tip.innerHTML = d.kind === "hub"
           ? `<b>${escHtml(t("ex_hub_tip"))}</b><p>${escHtml(d.summary)}</p>`
-          : `<b>${escHtml(d.title)}</b><span class="s st-${st}">${t("sl_" + st)}</span>${d.summary ? `<p>${escHtml(d.summary)}</p>` : ""}`;
+          : `<b>${escHtml(d.title)}</b>${d.support ? `<span class="s">${escHtml(t("support_tag"))} · </span>` : ""}<span class="s st-${st}">${t("sl_" + st)}</span>${d.summary ? `<p>${escHtml(d.summary)}</p>` : ""}`;
         const p = n.renderedPosition();
         const w = container.clientWidth;
         tip.style.left = Math.min(p.x + 16, w - 270) + "px";

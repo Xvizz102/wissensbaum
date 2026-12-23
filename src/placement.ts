@@ -86,7 +86,7 @@ export function resetPlacement(v: Vault, subjectId: string) {
 
 export function placementSummary(v: Vault, subjectId: string) {
   const test = placementTest(v, subjectId);
-  const topics = v.nodes.filter((n) => n.subjectId === subjectId && n.kind === "topic");
+  const topics = v.nodes.filter((n) => n.subjectId === subjectId && n.kind === "topic" && !n.support);
   const mastered = topics.filter(isMastered).length;
   if (!test) return { test, topics: topics.length, mastered, total: 0, answered: 0, correct: 0 };
   const qs = placementQuestions(v, test);

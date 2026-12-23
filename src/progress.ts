@@ -25,11 +25,12 @@ export function childrenOf(v: Vault, id: string): KNode[] {
   return v.nodes.filter((n) => n.parentId === id);
 }
 
-/** Все темы внутри главы (рекурсивно, с ветвлениями). */
-export function descendantsOf(v: Vault, id: string): KNode[] {
+/** Все темы внутри главы (рекурсивно, с ветвлениями). Вспомогательные темы не в счёт — они по желанию. */
+export function descendantsOf(v: Vault, id: string, withSupport = false): KNode[] {
   const out: KNode[] = [];
   const walk = (pid: string) => {
     for (const c of childrenOf(v, pid)) {
+      if (c.support && !withSupport) continue;
       out.push(c);
       walk(c.id);
     }

@@ -11,6 +11,8 @@ export interface PathEdge { from: string; to: string }
 export interface SkillLayout {
   pos: Map<string, Pt>;
   path: PathEdge[];
+  /** Вспомогательная тема → основная. */
+  support: PathEdge[];
   /** Где подписать предмет: у начала его луча. */
   labels: { subjectId: string; x: number; y: number; angle: number; r: number }[];
 }
@@ -21,11 +23,12 @@ const GAP = 170; // зазор между кластерами глав на л�
 
 export function skillLayout(v: Vault, nodes: KNode[]): SkillLayout {
   const ids = new Set(nodes.map((n) => n.id));
-  const out: SkillLayout = { pos: new Map([[HUB, { x: 0, y: 0 }]]), path: [], labels: [] };
+  const out: SkillLayout = { pos: new Map([[HUB, { x: 0, y: 0 }]]), path: [], support: [], labels: [] };
   const subjects = v.subjects.filter((s) => nodes.some((n) => n.subjectId === s.id));
   const k = subjects.length;
   const half = k > 1 ? Math.PI / k : Math.PI / 2;
-  const kids = (id: string) => nodes.filter((n) => n.parentId === id);
+  const kids = (id: string) => nodes.filter((n) => n.parentId === id && !(n.support && n.supportFor && ids.has(n.supportFor)));
+  const supports = (id: string) => nodes.filter((n) => n.support && n.supportFor === id);
 
   subjects.forEach((s, si) => {
     const theta = k > 1 ? (si / k) * Math.PI * 2 - Math.PI / 2 : -Math.PI / 2;
@@ -64,10 +67,26 @@ export function skillLayout(v: Vault, nodes: KNode[]): SkillLayout {
         prev = t.id;
         // Ветки темы — отростком наружу от центра главы.
         placeBranches(t, a, p, 1);
+        placeSupports(t, a, p, c);
       });
       prevTail = prev;
       rho += r;
     });
+
+    // Вспомогательные темы — маленькими спутниками внутри дуги, ближе к центру главы.
+    function placeSupports(main: KNode, _a: number, p: Pt, c: Pt) {
+      const ss = supports(main.id);
+      if (!ss.length) return;
+      const dx = c.x - p.x, dy = c.y - p.y, d = Math.hypot(dx, dy) || 1;
+      const ux = dx / d, uy = dy / d;
+      const k = Math.min(78, d - 70);
+      ss.forEach((sp, j) => {
+        const off = (j - (ss.length - 1) / 2) * 96;
+        const q = { x: p.x + ux * k - uy * off, y: p.y + uy * k + ux * off };
+        out.pos.set(sp.id, q);
+        out.support.push({ from: sp.id, to: main.id });
+      });
+    }
 
     function placeBranches(parent: KNode, a: number, p: Pt, depth: number) {
       const ks = kids(parent.id);
@@ -78,6 +97,7 @@ export function skillLayout(v: Vault, nodes: KNode[]): SkillLayout {
         out.pos.set(b.id, q);
         out.path.push({ from: parent.id, to: b.id });
         placeBranches(b, ba, q, depth + 1);
+        placeSupports(b, ba, q, p);
       });
     }
   });

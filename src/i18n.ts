@@ -1,6 +1,7 @@
 type Dict = Record<string, string>;
 
 const ru: Dict = {
+  support_tag: "Вспомогательная тема", support_for: "Вспомогательная тема для", support_optional: "по желанию, ничего не запирает", support_hard: "Сложно? Сначала:",
   cycle_skipped: "пропущен цикл", test_word: "тест",
   err_no_key: "Нет API-ключа Anthropic (Настройки)",
   err_no_ai: "ИИ не подключён. Открой ⚙ Настройки или подключи агента через MCP.",
@@ -100,6 +101,7 @@ const ru: Dict = {
 
 const de: Dict = {
   ...ru,
+  support_tag: "Hilfsthema", support_for: "Hilfsthema für", support_optional: "freiwillig, sperrt nichts", support_hard: "Schwer? Zuerst:",
   cycle_skipped: "Zyklus übersprungen", test_word: "Test",
   err_no_key: "Kein Anthropic-API-Schlüssel (Einstellungen)",
   err_no_ai: "Keine KI verbunden. Öffne ⚙ Einstellungen oder verbinde einen Agenten per MCP.",
@@ -203,6 +205,7 @@ const de: Dict = {
 
 const en: Dict = {
   ...ru,
+  support_tag: "Helper topic", support_for: "Helper topic for", support_optional: "optional, locks nothing", support_hard: "Hard? First:",
   cycle_skipped: "cycle skipped", test_word: "test",
   err_no_key: "No Anthropic API key (Settings)",
   err_no_ai: "No AI connected. Open ⚙ Settings or connect an agent via MCP.",

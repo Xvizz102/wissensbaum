@@ -35,6 +35,10 @@ export interface KNode {
   minutes?: number;
   examples?: Example[];
   tasks?: Task[];
+  /** Вспомогательная тема (приёмы для сложных задач): необязательна, ничего не запирает. */
+  support?: boolean;
+  /** К какой основной теме относится. */
+  supportFor?: string;
   /** Прогресс */
   masteredAt?: string;
   reviewIntervalDays?: number;

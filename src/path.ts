@@ -23,9 +23,9 @@ export function topicsInOrder(v: Vault, chapterId: string): KNode[] {
 /** Весь путь предмета: глава, её темы, следующая глава… */
 export function subjectPath(v: Vault, subjectId: string): KNode[] {
   const out: KNode[] = [];
-  for (const ch of chaptersOf(v, subjectId)) out.push(ch, ...topicsInOrder(v, ch.id));
+  for (const ch of chaptersOf(v, subjectId)) out.push(ch, ...topicsInOrder(v, ch.id).filter((x) => !x.support));
   // Темы без главы — в конец, чтобы ничего не потерялось.
-  for (const n of v.nodes) if (n.subjectId === subjectId && !out.includes(n)) out.push(n);
+  for (const n of v.nodes) if (n.subjectId === subjectId && !n.support && !out.includes(n)) out.push(n);
   return out;
 }
 
@@ -46,12 +46,18 @@ export function nextInSubject(v: Vault, subjectId: string): KNode | undefined {
     const st = statusOf(v, n, now);
     if (n.kind === "chapter") {
       const ts = topicsInOrder(v, n.id);
-      if (!isMastered(n) && ts.length && ts.every(isMastered) && st !== "locked") return n;
+      const main = ts.filter((x) => !x.support);
+      if (!isMastered(n) && main.length && main.every(isMastered) && st !== "locked") return n;
       continue;
     }
     if (st === "available" || st === "weak") return n;
   }
   return undefined;
+}
+
+/** Вспомогательные темы для основной. */
+export function supportsOf(v: Vault, id: string): KNode[] {
+  return v.nodes.filter((n) => n.support && n.supportFor === id);
 }
 
 /** Следующие шаги во всех предметах (по одному на предмет). */
