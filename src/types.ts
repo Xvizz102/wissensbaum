@@ -48,13 +48,27 @@ export interface Example {
   explanation?: string;
 }
 
-export interface Task {
+export interface TaskPart {
   id: string;
   kind: "number" | "choice" | "open";
   prompt: string;
   options?: string[];
-  /** number — число, choice — индекс варианта, open — эталон текстом. */
   answer: string | number;
+  tolerance?: number;
+  hint?: string;
+  solution?: string;
+}
+
+export interface Task {
+  id: string;
+  /** Многошаговая задача: prompt — общее условие, части решаются по очереди. */
+  parts?: TaskPart[];
+  /** Для задачи без parts. */
+  kind?: "number" | "choice" | "open";
+  prompt: string;
+  options?: string[];
+  /** number — число, choice — индекс варианта, open — эталон текстом. */
+  answer?: string | number;
   tolerance?: number;
   hint?: string;
   solution?: string;
@@ -84,10 +98,13 @@ export interface Question {
   id: string;
   vector: TestVector;
   prompt: string;
-  kind: "open" | "choice";
+  kind: "open" | "choice" | "number";
   options?: string[];
-  /** Для choice — индекс верного варианта; для open — эталонный ответ. */
+  /** Для choice — индекс верного варианта; для number — число; для open — эталонный ответ. */
   answer: string | number;
+  tolerance?: number;
+  /** Общий кейс (md): ситуация/данные, над вопросом. Одинаковый context = цепочка вопросов. */
+  context?: string;
   rubric?: string;
   /** Какие узлы проверяет вопрос. При ошибке подсвечиваются именно они. */
   targetNodeIds: string[];
@@ -130,6 +147,14 @@ export interface Vault {
   placement?: Record<string, PlacementState>;
   /** Решённые задачи урока: nodeId → taskId → решил верно. */
   practice?: Record<string, Record<string, boolean>>;
+  /** Незаконченные тесты: testId → ответы и где остановился. */
+  drafts?: Record<string, TestDraft>;
+}
+
+export interface TestDraft {
+  answers: Record<string, string>;
+  idx: number;
+  updatedAt: string;
 }
 
 export interface PlacementState {

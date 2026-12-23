@@ -38,7 +38,8 @@ function master(n: KNode, s: Settings, now: string, closed: KNode[]) {
 }
 
 /**
- * Записать ответ. Тема закрывается, когда ВСЕ её вопросы отвечены верно.
+ * Записать ответ. Тема закрывается, когда отвечены все её вопросы
+ * и доля верных не ниже порога теста (passThreshold, обычно 0.8).
  * Ошибка тему не портит. Глава (и тема-ствол с ветками) закрывается сама,
  * когда закрыто всё внутри. Возвращает только что закрытые узлы.
  */
@@ -54,7 +55,7 @@ export function answerPlacement(v: Vault, s: Settings, test: Test, q: Question, 
     const n = v.nodes.find((x) => x.id === id);
     if (!n) continue;
     const own = qs.filter((x) => x.targetNodeIds.includes(id));
-    if (own.every((x) => st.answers[x.id] === true) && (n.kind !== "chapter" || descendantsOf(v, id).every(isMastered))) master(n, s, now, closed);
+    if (topicPassed(own, st.answers, test.passThreshold) && (n.kind !== "chapter" || descendantsOf(v, id).every(isMastered))) master(n, s, now, closed);
   }
 
   // Подняться вверх: глава закрыта, если закрыто всё внутри.
@@ -63,7 +64,7 @@ export function answerPlacement(v: Vault, s: Settings, test: Test, q: Question, 
     while (p && !isMastered(p)) {
       const ds = descendantsOf(v, p.id);
       const ownQs = qs.filter((x) => x.targetNodeIds.includes(p!.id));
-      const ownOk = ownQs.every((x) => st.answers[x.id] === true);
+      const ownOk = !ownQs.length || topicPassed(ownQs, st.answers, test.passThreshold);
       if (!ds.length || !ds.every(isMastered) || !ownOk) break;
       master(p, s, now, closed);
       p = p.parentId ? v.nodes.find((x) => x.id === p!.parentId) : undefined;
@@ -71,6 +72,12 @@ export function answerPlacement(v: Vault, s: Settings, test: Test, q: Question, 
   }
   for (const n of closed) if (!st.closed.includes(n.id)) st.closed.push(n.id);
   return closed;
+}
+
+function topicPassed(own: Question[], answers: Record<string, boolean>, threshold: number): boolean {
+  if (!own.length || own.some((x) => !(x.id in answers))) return false;
+  const ok = own.filter((x) => answers[x.id]).length;
+  return ok / own.length >= (threshold || 0.8) - 1e-9;
 }
 
 export function resetPlacement(v: Vault, subjectId: string) {

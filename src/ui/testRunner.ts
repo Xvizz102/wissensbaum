@@ -1,158 +1,229 @@
 import type { App } from "../app";
-import { closeModal, dismissable, el, esc } from "../app";
+import { closeModal, el, esc } from "../app";
 import { t } from "../i18n";
 import { recordAttempt } from "../progress";
 import { complete, extractJson } from "../ai/providers";
 import { GRADE_PROMPT } from "../ai/prompts";
 import { md } from "../md";
-import type { Attempt, Test } from "../types";
+import { numMatch } from "../numbers";
+import type { Attempt, Question, Test, TestDraft } from "../types";
 
-/** Комплексный тест: вопросы с разных векторов, затем проверка и подсветка просевших узлов. */
+// Большой тест: по одному вопросу на экран, ответы сохраняются на ходу —
+// можно закрыть приложение и продолжить с того же места. В конце проверка всего сразу.
+
 export function openTest(app: App, test: Test, opts: { host?: HTMLElement; onDone?: (a: Attempt | null) => void } = {}) {
-  const node = app.vault.nodes.find((n) => n.id === test.nodeId);
-  const modal = opts.host ? el("div", "inline-test") : el("div", "modal full");
-  let attempt: Attempt | null = null;
+  const v = app.vault;
+  const node = v.nodes.find((n) => n.id === test.nodeId);
   const qs = test.questions;
-  const vectors = [...new Set(qs.map((q) => q.vector))];
-
-  modal.innerHTML = `
-    <div class="sheet test">
-      <header>
-        <div>
-          <div class="muted">${test.scope === "chapter" ? "Итоговый тест главы" : "Контрольная по теме"} · порог ${Math.round(test.passThreshold * 100)}%</div>
-          <h2>${esc(node?.title)}</h2>
-          <div class="vectors">${vectors.map((v) => `<span class="vec v-${v}">${t("v_" + v)}</span>`).join("")}</div>
-          <div class="progress"><i style="width:0%"></i></div>
-          <div class="muted answered">0 / ${qs.length}</div>
-        </div>
-        ${opts.host ? "" : `<button class="btn ghost x">✕</button>`}
-      </header>
-      <form>
-        ${qs.map((q, i) => `
-          <fieldset data-q="${esc(q.id)}">
-            <legend><span class="vec v-${q.vector}">${t("v_" + q.vector)}</span> ${i + 1}.</legend>
-            <div class="qp">${md(q.prompt)}</div>
-            ${q.kind === "choice"
-              ? (q.options ?? []).map((o, j) => `<label class="opt"><input type="radio" name="${esc(q.id)}" value="${j}"> <span>${md(o, true)}</span></label>`).join("")
-              : `<textarea name="${esc(q.id)}" rows="3"></textarea>`}
-            <div class="verdict"></div>
-          </fieldset>`).join("")}
-        <footer><span class="status"></span><button class="btn primary" type="submit">${t("submit")}</button></footer>
-      </form>
-    </div>`;
-  const close = () => {
-    if (opts.host) return opts.onDone?.(attempt);
-    closeModal(modal);
-    opts.onDone?.(attempt);
-  };
+  const root = opts.host ? el("div", "inline-test") : el("div", "modal full");
   if (opts.host) {
     opts.host.innerHTML = "";
-    opts.host.appendChild(modal);
-  } else {
-    document.body.appendChild(modal);
-    modal.querySelector(".x")!.addEventListener("click", close);
-    // Esc закрывает тест, клик мимо — нет (чтобы не потерять ответы случайно).
-    dismissable(modal, () => {});
-    window.addEventListener("keydown", function onEsc(e) {
-      if (!document.body.contains(modal)) return window.removeEventListener("keydown", onEsc);
-      if (e.key === "Escape" && !form.querySelector("textarea:focus")) close();
-    });
+    opts.host.appendChild(root);
+  } else document.body.appendChild(root);
+
+  v.drafts ??= {};
+  const draft: TestDraft = (v.drafts[test.id] ??= { answers: {}, idx: 0, updatedAt: new Date().toISOString() });
+  draft.idx = Math.min(draft.idx, qs.length - 1);
+  let saveT = 0;
+  const save = () => {
+    draft.updatedAt = new Date().toISOString();
+    clearTimeout(saveT);
+    saveT = window.setTimeout(() => app.persist(), 400);
+  };
+  let attempt: Attempt | null = null;
+  let closed = false;
+
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    clearTimeout(saveT);
+    app.persist();
+    window.removeEventListener("keydown", onKey, true);
+    if (!opts.host) closeModal(root);
+    opts.onDone?.(attempt);
+  };
+
+  const answered = () => qs.filter((q) => (draft.answers[q.id] ?? "").trim() !== "").length;
+  const label = test.scope === "chapter" ? t("t_chapter") : test.scope === "subject" ? t("chk_title") : t("t_topic");
+
+  function shell(body: string) {
+    const n = answered();
+    root.innerHTML = `
+      <div class="sheet test paged">
+        <header class="t-head">
+          <div class="t-title">
+            <div class="muted small">${esc(label)} · ${esc(t("t_threshold"))} ${Math.round(test.passThreshold * 100)}%</div>
+            ${opts.host ? "" : `<h2>${esc(node?.title ?? v.subjects.find((s) => s.id === test.nodeId)?.title)}</h2>`}
+          </div>
+          <button class="btn ghost t-close" title="Esc">${esc(opts.host ? t("t_pause") : "✕")}</button>
+        </header>
+        <div class="progress"><i style="width:${(n / qs.length) * 100}%"></i></div>
+        <div class="muted small t-count">${esc(t("chk_answered"))} ${n} / ${qs.length}${n && n < qs.length ? ` · ${esc(t("t_saved"))}` : ""}</div>
+        ${body}
+      </div>`;
+    root.querySelector(".t-close")!.addEventListener("click", close);
   }
-  const form = modal.querySelector("form")!;
-  // Полоска прогресса: сколько вопросов уже с ответом.
-  const bar = modal.querySelector<HTMLElement>(".progress i")!;
-  const cnt = modal.querySelector<HTMLElement>(".answered")!;
-  form.addEventListener("input", () => {
-    const fd = new FormData(form);
-    const n = qs.filter((q) => String(fd.get(q.id) ?? "").trim()).length;
-    bar.style.width = (n / qs.length) * 100 + "%";
-    cnt.textContent = `${n} / ${qs.length}`;
-  });
-  const status = modal.querySelector<HTMLSpanElement>(".status")!;
 
-  let selfMode: { results: Attempt["results"]; ids: string[] } | null = null;
+  /* ── Вопрос ── */
+  function show(i: number) {
+    draft.idx = i;
+    save();
+    const q = qs[i];
+    const prev = i > 0 ? qs[i - 1] : undefined;
+    const sameCase = !!q.context && prev?.context === q.context;
+    const val = draft.answers[q.id] ?? "";
+    const left = qs.length - answered();
+    shell(`
+      ${q.context ? `<div class="t-case ${sameCase ? "cont" : ""}"><div class="lbl">📋 ${esc(t("t_case"))}</div><div class="md">${md(q.context)}</div></div>` : ""}
+      <div class="t-q">
+        <div class="t-qh"><span class="t-num">${i + 1}</span><span class="vec v-${esc(q.vector)}">${esc(t("v_" + q.vector))}</span>
+          ${q.targetNodeIds.length && test.scope !== "topic" ? `<span class="muted small">${esc(v.nodes.find((n) => n.id === q.targetNodeIds[0])?.title ?? "")}</span>` : ""}</div>
+        <div class="md t-prompt">${md(q.prompt)}</div>
+        <div class="t-in">${inputFor(q, val)}</div>
+      </div>
+      <div class="t-dots">${qs.map((x, j) => `<button class="dot-b ${j === i ? "on" : ""} ${(draft.answers[x.id] ?? "").trim() ? "has" : ""}" data-j="${j}" title="${j + 1}"></button>`).join("")}</div>
+      <footer class="t-nav">
+        <button class="btn ghost prev" ${i === 0 ? "disabled" : ""}>← ${esc(t("ls_prev"))}</button>
+        <span class="spacer"></span>
+        ${i < qs.length - 1 ? `<button class="btn primary big next">${esc(t("continue"))} →</button>` : ""}
+        ${i === qs.length - 1 || left === 0 ? `<button class="btn ${i === qs.length - 1 ? "primary big" : ""} submit">${esc(t("submit"))}${left ? ` (${esc(t("t_unanswered"))}: ${left})` : ""}</button>` : ""}
+      </footer>`);
+    const set = (s: string) => {
+      draft.answers[q.id] = s;
+      save();
+      const n = answered();
+      root.querySelector<HTMLElement>(".progress i")!.style.width = (n / qs.length) * 100 + "%";
+      root.querySelector(".t-count")!.textContent = `${t("chk_answered")} ${n} / ${qs.length}`;
+      root.querySelector(`.dot-b[data-j="${i}"]`)!.classList.toggle("has", s.trim() !== "");
+    };
+    root.querySelectorAll<HTMLButtonElement>(".opt-btn").forEach((b) => b.addEventListener("click", () => {
+      root.querySelectorAll(".opt-btn").forEach((x) => x.classList.toggle("picked", x === b));
+      set(b.dataset.i!);
+    }));
+    const inp = root.querySelector<HTMLInputElement | HTMLTextAreaElement>(".t-in input, .t-in textarea");
+    inp?.addEventListener("input", () => set(inp.value));
+    setTimeout(() => inp?.focus(), 30);
+    root.querySelector(".prev")?.addEventListener("click", () => show(i - 1));
+    root.querySelector(".next")?.addEventListener("click", () => show(i + 1));
+    root.querySelector(".submit")?.addEventListener("click", grade);
+    root.querySelectorAll<HTMLElement>(".dot-b").forEach((d) => d.addEventListener("click", () => show(Number(d.dataset.j))));
+    root.querySelector(".t-q")?.scrollIntoView({ block: "nearest" });
+  }
 
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    if (selfMode) {
-      // второй шаг: человек сам отметил открытые ответы
-      for (const id of selfMode.ids) {
-        const cb = form.querySelector<HTMLInputElement>(`[data-self="${CSS.escape(id)}"]`)!;
-        selfMode.results.find((r) => r.questionId === id)!.correct = cb.checked;
-      }
-      const r = selfMode.results;
-      selfMode = null;
-      return finish(r);
-    }
-    const submitBtn = form.querySelector<HTMLButtonElement>("button[type=submit]")!;
-    submitBtn.disabled = true;
-    status.textContent = t("grading");
-    const fd = new FormData(form);
+  function inputFor(q: Question, val: string) {
+    if (q.kind === "choice")
+      return (q.options ?? []).map((o, j) => `<button class="opt-btn ${val === String(j) ? "picked" : ""}" data-i="${j}"><kbd>${j + 1}</kbd><span>${md(o, true)}</span></button>`).join("");
+    if (q.kind === "number") return `<input class="num-in" inputmode="decimal" placeholder="${esc(t("ls_your_answer"))}" value="${esc(val)}">`;
+    return `<textarea rows="5" placeholder="${esc(t("ls_your_answer"))}">${esc(val)}</textarea>`;
+  }
+
+  /* ── Проверка ── */
+  async function grade() {
     const results: Attempt["results"] = [];
-    const needSelf: string[] = [];
-
+    const needSelf: Question[] = [];
+    shell(`<div class="t-grading">${esc(t("grading"))}</div>`);
     for (const q of qs) {
-      const ans = String(fd.get(q.id) ?? "").trim();
-      if (q.kind === "choice") {
-        results.push({ questionId: q.id, correct: ans !== "" && Number(ans) === Number(q.answer) });
-      } else if (app.settings.provider !== "none" && ans) {
+      const ans = (draft.answers[q.id] ?? "").trim();
+      if (!ans) results.push({ questionId: q.id, correct: false, feedback: t("t_no_answer") });
+      else if (q.kind === "choice") results.push({ questionId: q.id, correct: Number(ans) === Number(q.answer) });
+      else if (q.kind === "number") results.push({ questionId: q.id, correct: !!numMatch(ans, q.answer, q.tolerance) });
+      else if (app.settings.provider !== "none") {
         try {
           const out = await complete(app.settings, GRADE_PROMPT, [
-            { role: "user", content: `Вопрос: ${q.prompt}\nЭталон: ${q.answer}\nКритерии: ${q.rubric ?? "-"}\nОтвет студента: ${ans}` },
+            { role: "user", content: `${q.context ? `Кейс: ${q.context}\n` : ""}Вопрос: ${q.prompt}\nЭталон: ${q.answer}\nКритерии: ${q.rubric ?? "-"}\nОтвет студента: ${ans}` },
           ], 400);
           const j = extractJson<{ correct: boolean; feedback?: string }>(out);
           results.push({ questionId: q.id, correct: !!j.correct, feedback: j.feedback });
-        } catch (err) {
-          needSelf.push(q.id);
-          results.push({ questionId: q.id, correct: false, feedback: (err as Error).message });
+        } catch {
+          needSelf.push(q);
+          results.push({ questionId: q.id, correct: false });
         }
-      } else if (!ans) {
-        results.push({ questionId: q.id, correct: false, feedback: "Нет ответа" });
       } else {
-        needSelf.push(q.id);
+        needSelf.push(q);
         results.push({ questionId: q.id, correct: false });
       }
     }
-
-    // Без ИИ: показываем эталон и даём отметить самому.
-    if (needSelf.length) {
-      status.textContent = t("self_check");
-      for (const id of needSelf) {
-        const q = qs.find((q) => q.id === id)!;
-        const fs = form.querySelector<HTMLElement>(`fieldset[data-q="${CSS.escape(id)}"] .verdict`)!;
-        fs.innerHTML = `<div class="ref"><b>${t("reference")}:</b> ${md(String(q.answer), true)}${q.rubric ? `<br><i>${esc(q.rubric)}</i>` : ""}</div>
-          <label class="opt"><input type="checkbox" data-self="${esc(id)}"> ${t("correct")}</label>`;
-      }
-      submitBtn.disabled = false;
-      submitBtn.textContent = "Подтвердить";
-      selfMode = { results, ids: needSelf };
-      return;
-    }
+    if (needSelf.length) return selfGrade(results, needSelf);
     finish(results);
-  });
+  }
+
+  // Без ИИ: открытые ответы человек сверяет с эталоном сам.
+  function selfGrade(results: Attempt["results"], list: Question[]) {
+    shell(`
+      <p class="muted">${esc(t("self_check"))}</p>
+      ${list.map((q) => `<div class="t-self" data-q="${esc(q.id)}">
+        <div class="md">${md(q.prompt)}</div>
+        <div class="t-two"><div><div class="lbl">${esc(t("t_yours"))}</div><div class="md">${esc(draft.answers[q.id])}</div></div>
+        <div><div class="lbl">${esc(t("reference"))}</div><div class="md">${md(String(q.answer))}${q.rubric ? `<p class="muted small">${esc(q.rubric)}</p>` : ""}</div></div></div>
+        <div class="t-mark"><button class="btn no">✘ ${esc(t("chk_wrong"))}</button><button class="btn yes">✔ ${esc(t("correct"))}</button></div>
+      </div>`).join("")}
+      <footer class="t-nav"><span class="spacer"></span><button class="btn primary big t-done" disabled>${esc(t("t_confirm"))}</button></footer>`);
+    const marks = new Map<string, boolean>();
+    root.querySelectorAll<HTMLElement>(".t-self").forEach((box) => {
+      const id = box.dataset.q!;
+      const pick = (ok: boolean) => {
+        marks.set(id, ok);
+        box.classList.toggle("ok", ok);
+        box.classList.toggle("bad", !ok);
+        root.querySelector<HTMLButtonElement>(".t-done")!.disabled = marks.size < list.length;
+      };
+      box.querySelector(".yes")!.addEventListener("click", () => pick(true));
+      box.querySelector(".no")!.addEventListener("click", () => pick(false));
+    });
+    root.querySelector(".t-done")!.addEventListener("click", () => {
+      for (const [id, ok] of marks) results.find((r) => r.questionId === id)!.correct = ok;
+      finish(results);
+    });
+  }
 
   async function finish(results: Attempt["results"]) {
-    const a = recordAttempt(app.vault, app.settings, test, results);
+    const a = recordAttempt(v, app.settings, test, results);
     attempt = a;
+    delete v.drafts![test.id];
     await app.persist();
-    for (const r of results) {
-      const q = qs.find((q) => q.id === r.questionId)!;
-      const box = form.querySelector<HTMLElement>(`fieldset[data-q="${CSS.escape(r.questionId)}"]`)!;
-      box.classList.add(r.correct ? "ok" : "bad");
-      box.querySelector(".verdict")!.innerHTML =
-        `${r.correct ? "✔" : "✘"} ${esc(r.feedback ?? "")}${!r.correct ? `<div class="ref"><b>${t("reference")}:</b> ${md(String(q.kind === "choice" ? q.options?.[Number(q.answer)] ?? "" : q.answer), true)}</div>` : ""}`;
-    }
-    const weakTitles = a.weakNodeIds.map((id) => app.vault.nodes.find((n) => n.id === id)?.title ?? id);
-    const footer = form.querySelector("footer")!;
-    footer.innerHTML = `<div class="result ${a.passed ? "pass" : "fail"}">
-        <b>${a.passed ? "★ " + t("passed") : t("failed")}</b> · ${Math.round(a.score * 100)}%
-        ${weakTitles.length ? `<div>${t("weak_nodes")}: ${weakTitles.map(esc).join(", ")}</div>` : ""}
-      </div><button class="btn primary" type="button">${t("close")}</button>`;
-    footer.querySelector("button")!.textContent = opts.host ? t("continue") : t("close");
-    footer.querySelector("button")!.addEventListener("click", () => {
+    const wrong = results.filter((r) => !r.correct);
+    const weak = a.weakNodeIds.map((id) => v.nodes.find((n) => n.id === id)?.title ?? id);
+    shell(`
+      <div class="t-result ${a.passed ? "pass" : "fail"}">
+        <div class="big-score">${Math.round(a.score * 100)}%</div>
+        <b>${a.passed ? "★ " + esc(t("passed")) : esc(t("failed"))}</b>
+        <div class="muted">${results.length - wrong.length} / ${results.length} ${esc(t("chk_right"))}</div>
+        ${weak.length ? `<div class="muted">${esc(t("weak_nodes"))}: ${weak.map(esc).join(", ")}</div>` : ""}
+      </div>
+      ${wrong.length ? `<h3>${esc(t("t_mistakes"))}</h3>${wrong.map((r) => {
+        const q = qs.find((x) => x.id === r.questionId)!;
+        const ref = q.kind === "choice" ? q.options?.[Number(q.answer)] ?? "" : String(q.answer);
+        const mine = draft.answers[q.id] ?? "";
+        const mineTxt = q.kind === "choice" && mine !== "" ? q.options?.[Number(mine)] ?? mine : mine;
+        return `<details class="t-wrong"><summary><span class="t-num">${qs.indexOf(q) + 1}</span> ${md(q.prompt.split("\n")[0], true)}</summary>
+          <div class="t-two"><div><div class="lbl">${esc(t("t_yours"))}</div><div class="md">${mineTxt ? md(mineTxt, true) : "—"}</div></div>
+          <div><div class="lbl">${esc(t("reference"))}</div><div class="md">${md(ref, true)}</div></div></div>${r.feedback ? `<p class="muted">${esc(r.feedback)}</p>` : ""}</details>`;
+      }).join("")}` : ""}
+      <footer class="t-nav"><span class="spacer"></span><button class="btn primary big fin">${esc(opts.host ? t("continue") : t("close"))}</button></footer>`);
+    root.querySelector(".t-close")!.remove();
+    root.querySelector(".fin")!.addEventListener("click", () => {
       close();
       app.rerender();
       if (a.weakNodeIds.length) app.map.flash(a.weakNodeIds);
     });
   }
+
+  // Клавиши: 1–9 — вариант, Enter — дальше, Esc — пауза (ответы сохранены).
+  function onKey(e: KeyboardEvent) {
+    if (closed || !document.body.contains(root)) return window.removeEventListener("keydown", onKey, true);
+    const typing = (e.target as HTMLElement).closest("textarea");
+    if (e.key === "Escape" && !opts.host) {
+      e.stopPropagation();
+      close();
+    } else if (e.key === "Enter" && !typing && !e.shiftKey) {
+      const b = root.querySelector<HTMLButtonElement>(".next") ?? null;
+      if (b) { e.preventDefault(); b.click(); }
+    } else if (!typing && !(e.target as HTMLElement).closest("input") && /^[1-9]$/.test(e.key)) {
+      root.querySelector<HTMLButtonElement>(`.opt-btn[data-i="${Number(e.key) - 1}"]`)?.click();
+    }
+  }
+  window.addEventListener("keydown", onKey, true);
+
+  if (answered() > 0) app.toast(t("t_resumed"));
+  show(draft.idx);
 }

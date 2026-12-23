@@ -361,3 +361,36 @@ details summary { cursor: pointer; color: var(--accent); margin: 4px 0; }
 .ch-row.final { cursor: default; margin-top: 8px; border-style: dashed; }
 .ch-row.final.ready { border-style: solid; border-color: var(--gold); }
 @media (max-width: 860px) { .ls-body { grid-template-columns: 1fr; } .ls-rail { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--line); padding: 8px; } }
+
+/* ── Большой тест по одному вопросу ───────────────── */
+.test.paged { display: flex; flex-direction: column; gap: 10px; }
+.t-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.t-head h2 { margin: 2px 0 0; }
+.t-case { background: var(--bg2); border: 1px solid var(--line2); border-left: 3px solid var(--gold); border-radius: 12px; padding: 12px 18px; margin-top: 6px; max-height: 40vh; overflow: auto; animation: fade .2s var(--ease); }
+.t-case.cont { border-left-color: var(--line2); }
+.t-q { background: var(--bg2); border: 1px solid var(--line); border-radius: 14px; padding: 18px 22px; display: flex; flex-direction: column; gap: 10px; animation: rise .2s var(--ease); }
+.t-qh { display: flex; gap: 10px; align-items: center; }
+.t-num { min-width: 26px; height: 26px; padding: 0 6px; border-radius: 13px; background: var(--bg3); display: inline-grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--accent); }
+.t-prompt { font-size: 16px; }
+.t-in { display: flex; flex-direction: column; gap: 8px; }
+.t-in textarea { width: 100%; resize: vertical; }
+.t-dots { display: flex; flex-wrap: wrap; gap: 5px; padding: 4px 0; }
+.dot-b { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--line2); background: none; padding: 0; cursor: pointer; transition: background .15s, border-color .15s, transform .15s; }
+.dot-b.has { background: var(--accent); border-color: var(--accent); }
+.dot-b.on { transform: scale(1.35); border-color: var(--gold); }
+.t-nav { display: flex; gap: 8px; align-items: center; margin-top: 6px; } .t-nav .spacer { flex: 1; }
+.t-grading { padding: 40px; text-align: center; color: var(--fg2); }
+.t-self { background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; transition: border-color .2s; }
+.t-self.ok { border-color: #86c9a580; } .t-self.bad { border-color: #e8857f80; }
+.t-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.t-mark { display: flex; gap: 8px; justify-content: flex-end; }
+.t-result { text-align: center; padding: 24px 10px 10px; animation: pop .3s var(--ease); }
+.big-score { font-size: 54px; font-weight: 700; letter-spacing: -.02em; }
+.t-result.pass .big-score, .t-result.pass b { color: var(--gold); } .t-result.fail b { color: var(--red); }
+.t-wrong { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; margin-bottom: 6px; }
+.t-wrong summary { color: var(--fg); display: flex; gap: 8px; align-items: center; }
+.t-wrong .t-two { margin-top: 8px; }
+.part { border-left: 2px solid var(--line2); margin: 12px 0 4px; padding: 4px 0 4px 14px; }
+.part-h { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--c); font-weight: 700; }
+.full-sol { margin-top: 10px; }
+.qrow.left { justify-content: flex-start; }

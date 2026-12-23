@@ -8,6 +8,8 @@ import {
   answerPlacement, nextQuestion, placementQuestions, placementState, placementSummary, placementTest, resetPlacement,
 } from "../placement";
 import type { KNode, Question, Test } from "../types";
+import { md } from "../md";
+import { numMatch } from "../numbers";
 
 /** Какой предмет сейчас проходится (живёт, пока открыто приложение). */
 let running: string | null = null;
@@ -97,9 +99,12 @@ function runView(root: HTMLElement, app: App, subjectId: string) {
       <div class="muted small">${pos + 1} / ${qs.length}${session.closed.length ? ` · ★ ${session.closed.length}` : ""}</div>
       <div class="qcard">
         <div class="qtopic"><span class="vec v-${esc(q.vector)}">${esc(t("v_" + q.vector))}</span> ${esc(topic?.title ?? "")}</div>
-        <p class="qprompt">${esc(q.prompt)}</p>
+        ${q.context ? `<div class="t-case"><div class="lbl">📋 ${esc(t("t_case"))}</div><div class="md">${md(q.context)}</div></div>` : ""}
+        <div class="qprompt md">${md(q.prompt)}</div>
         <div class="qbody">${q.kind === "choice"
-          ? (q.options ?? []).map((o, j) => `<button class="opt-btn" data-i="${j}"><kbd>${j + 1}</kbd>${esc(o)}</button>`).join("")
+          ? (q.options ?? []).map((o, j) => `<button class="opt-btn" data-i="${j}"><kbd>${j + 1}</kbd><span>${md(o, true)}</span></button>`).join("")
+          : q.kind === "number"
+          ? `<div class="qrow left"><input class="num-in" inputmode="decimal" placeholder="${esc(t("chk_type"))}"><button class="btn primary check-num">${esc(t("chk_check"))}</button></div>`
           : `<textarea rows="4" placeholder="${esc(t("chk_type"))}"></textarea>
              <div class="qrow"><button class="btn primary check-open">${esc(t("chk_check"))}</button></div>`}
         </div>
@@ -127,7 +132,7 @@ function runView(root: HTMLElement, app: App, subjectId: string) {
     await app.persist();
     const ref = q.kind === "choice" ? q.options?.[Number(q.answer)] : q.answer;
     verdict.innerHTML = `<div class="${correct ? "ok" : "bad"}">${correct ? "✔ " + esc(t("correct")) : "✘ " + esc(t("chk_wrong"))}${note ? ` · ${esc(note)}` : ""}</div>
-      ${!correct ? `<div class="ref"><b>${esc(t("reference"))}:</b> ${esc(ref)}</div>` : ""}
+      ${!correct ? `<div class="ref"><b>${esc(t("reference"))}:</b> ${md(String(ref ?? ""), true)}</div>` : ""}
       ${closed.length ? `<div class="unlocked">★ ${esc(t("chk_closed"))}: ${closed.map((n) => esc(n.title)).join(", ")}</div>` : ""}`;
     idk.hidden = true;
     next.hidden = false;
@@ -148,6 +153,21 @@ function runView(root: HTMLElement, app: App, subjectId: string) {
     record(i === right);
   }));
 
+  // Число: понимаем 1.800, 1,5, 8 %.
+  const numIn = root.querySelector<HTMLInputElement>(".num-in");
+  const checkNum = () => {
+    if (done || !numIn) return;
+    const ok = numMatch(numIn.value, q.answer, q.tolerance);
+    if (ok === null) return numIn.focus();
+    numIn.readOnly = true;
+    record(ok);
+  };
+  root.querySelector(".check-num")?.addEventListener("click", checkNum);
+  numIn?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !done) { e.preventDefault(); e.stopPropagation(); checkNum(); }
+  });
+  setTimeout(() => numIn?.focus(), 30);
+
   // Открытый вопрос: ИИ, если подключён, иначе сверка с эталоном самим.
   root.querySelector<HTMLButtonElement>(".check-open")?.addEventListener("click", async (e) => {
     const btn = e.currentTarget as HTMLButtonElement;
@@ -160,7 +180,7 @@ function runView(root: HTMLElement, app: App, subjectId: string) {
       verdict.textContent = t("grading");
       try {
         const out = await complete(app.settings, GRADE_PROMPT, [
-          { role: "user", content: `Вопрос: ${q.prompt}\nЭталон: ${q.answer}\nКритерии: ${q.rubric ?? "-"}\nОтвет студента: ${ans}` },
+          { role: "user", content: `${q.context ? `Кейс: ${q.context}\n` : ""}Вопрос: ${q.prompt}\nЭталон: ${q.answer}\nКритерии: ${q.rubric ?? "-"}\nОтвет студента: ${ans}` },
         ], 400);
         const j = extractJson<{ correct: boolean; feedback?: string }>(out);
         return record(!!j.correct, j.feedback ?? "");
@@ -186,7 +206,7 @@ function runView(root: HTMLElement, app: App, subjectId: string) {
 }
 
 function selfGrade(q: Question, verdict: HTMLElement, record: (c: boolean) => void) {
-  verdict.innerHTML = `<div class="ref"><b>${esc(t("reference"))}:</b> ${esc(q.answer)}${q.rubric ? `<br><i>${esc(q.rubric)}</i>` : ""}</div>
+  verdict.innerHTML = `<div class="ref"><b>${esc(t("reference"))}:</b> ${md(String(q.answer), true)}${q.rubric ? `<br><i>${esc(q.rubric)}</i>` : ""}</div>
     <div class="muted small">${esc(t("chk_self"))}</div>
     <div class="qrow"><button class="btn self-no">✘ ${esc(t("chk_wrong"))}</button><button class="btn primary self-yes">✔ ${esc(t("correct"))}</button></div>`;
   verdict.querySelector(".self-yes")!.addEventListener("click", () => record(true));

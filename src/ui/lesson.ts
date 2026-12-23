@@ -5,6 +5,7 @@ import { md } from "../md";
 import { chapterTestReady, isMastered, prereqsOf, statusOf, testFor } from "../progress";
 import { chapterOf, neighbours, nextInSubject, topicsInOrder } from "../path";
 import { openTest } from "./testRunner";
+import { numMatch } from "../numbers";
 import { complete, extractJson } from "../ai/providers";
 import { SYSTEM_PROMPT, buildUserTurn } from "../ai/prompts";
 import { applyOps } from "../store";
@@ -101,7 +102,7 @@ function renderLesson(app: App, n: KNode, want?: Step) {
           <span><b>${STEP_ICON[s]} ${esc(t("ls_" + s))}</b>${s === "tasks" ? `<small>${solvedN} / ${n.tasks!.length}</small>` : s === "test" && test ? `<small>${test.questions.length} ${esc(t("chk_questions"))}</small>` : ""}</span>
         </button>`).join("")}
       </nav>
-      <main class="ls-main">
+      <div class="ls-main">
         <div class="ls-wrap">
           <div class="ls-title">
             <h1>${esc(n.title)}</h1>
@@ -113,7 +114,7 @@ function renderLesson(app: App, n: KNode, want?: Step) {
             ${idx < steps.length - 1 ? `<button class="btn primary big" data-step="${steps[idx + 1]}">${esc(t("ls_next"))}: ${STEP_ICON[steps[idx + 1]]} ${esc(t("ls_" + steps[idx + 1]))} →</button>` : ""}
           </footer>
         </div>
-      </main>
+      </div>
     </div>`);
 
   overlay!.querySelectorAll<HTMLElement>("[data-step]").forEach((b) => b.addEventListener("click", () => renderLesson(app, n, b.dataset.step as Step)));
@@ -170,108 +171,112 @@ function tasks(app: App, n: KNode, sec: HTMLElement) {
   const v = app.vault;
   v.practice ??= {};
   const state = (v.practice[n.id] ??= {});
-  sec.innerHTML = `<p class="muted">${esc(t("ls_tasks_hint"))}</p>` + (n.tasks ?? []).map((x, i) => `
+  const list = n.tasks ?? [];
+  const tag = (id: string) => (id in state ? (state[id] ? `<span class="tag ok">✔ ${esc(t("ls_solved"))}</span>` : `<span class="tag bad">✘ ${esc(t("ls_try_again"))}</span>`) : "");
+  sec.innerHTML = `<p class="muted">${esc(t("ls_tasks_hint"))}</p>` + list.map((x, i) => `
     <div class="task ${x.id in state ? (state[x.id] ? "ok" : "bad") : ""}" data-t="${esc(x.id)}">
-      <div class="task-h"><span class="tn">${i + 1}</span>${x.id in state ? (state[x.id] ? `<span class="tag ok">✔ ${esc(t("ls_solved"))}</span>` : `<span class="tag bad">✘ ${esc(t("ls_try_again"))}</span>`) : ""}</div>
+      <div class="task-h"><span class="tn">${i + 1}</span>${x.parts?.length ? `<span class="muted small">${x.parts.length} ${esc(t("ls_steps"))}</span>` : ""}<span class="tag-slot">${tag(x.id)}</span></div>
       <div class="md">${md(x.prompt)}</div>
-      <div class="task-in">${input(x)}</div>
-      <div class="task-act">
-        ${x.hint ? `<button class="btn ghost hint-b">💡 ${esc(t("ls_hint"))}</button>` : ""}
-        <span class="spacer"></span>
-        ${x.kind === "open" ? `<button class="btn primary chk">${esc(t("ls_show_solution"))}</button>` : `<button class="btn primary chk">${esc(t("chk_check"))}</button>`}
-      </div>
-      ${x.hint ? `<div class="hint-box md" hidden>${md(x.hint)}</div>` : ""}
-      <div class="task-res"></div>
+      ${x.parts?.length
+        ? x.parts.map((p, j) => `<div class="part" data-p="${esc(p.id)}"><div class="part-h">${esc(t("t_part"))} ${j + 1}</div><div class="md">${md(p.prompt)}</div>${itemUI(p)}</div>`).join("")
+          + (x.solution ? `<details class="full-sol"><summary>${esc(t("ls_full_solution"))}</summary><div class="md">${md(x.solution)}</div></details>` : "")
+        : itemUI(x as Item)}
     </div>`).join("");
 
+  const refresh = async (task: Task, box: HTMLElement) => {
+    if (task.parts?.length) {
+      const keys = task.parts.map((p) => `${task.id}.${p.id}`);
+      if (keys.every((k) => k in state)) state[task.id] = keys.every((k) => state[k]);
+    }
+    await app.persist();
+    if (task.id in state) {
+      box.classList.toggle("ok", state[task.id]);
+      box.classList.toggle("bad", !state[task.id]);
+      box.querySelector(".tag-slot")!.innerHTML = tag(task.id);
+    }
+    const solved = list.filter((x) => state[x.id]).length;
+    overlay!.querySelector('.rail-step[data-step="tasks"] small')!.textContent = `${solved} / ${list.length}`;
+    overlay!.querySelector('.rail-step[data-step="tasks"]')!.classList.toggle("done", solved === list.length);
+  };
+
   sec.querySelectorAll<HTMLElement>(".task").forEach((box) => {
-    const task = n.tasks!.find((x) => x.id === box.dataset.t)!;
-    const res = box.querySelector<HTMLElement>(".task-res")!;
-    box.querySelector(".hint-b")?.addEventListener("click", () => {
-      const h = box.querySelector<HTMLElement>(".hint-box")!;
-      h.hidden = !h.hidden;
-    });
-    let choice: number | null = null;
-    box.querySelectorAll<HTMLButtonElement>(".opt-btn").forEach((b) => b.addEventListener("click", () => {
-      choice = Number(b.dataset.i);
-      box.querySelectorAll(".opt-btn").forEach((x) => x.classList.toggle("picked", x === b));
-    }));
-    const save = async (ok: boolean) => {
+    const task = list.find((x) => x.id === box.dataset.t)!;
+    if (task.parts?.length) {
+      box.querySelectorAll<HTMLElement>(".part").forEach((pb) => {
+        const part = task.parts!.find((p) => p.id === pb.dataset.p)!;
+        wireItem(pb, part, (ok) => {
+          state[`${task.id}.${part.id}`] = ok;
+          refresh(task, box);
+        });
+      });
+    } else wireItem(box, task as Item, (ok) => {
       state[task.id] = ok;
-      await app.persist();
-      box.classList.toggle("ok", ok);
-      box.classList.toggle("bad", !ok);
-      const total = n.tasks!.length;
-      const solved = n.tasks!.filter((x) => state[x.id]).length;
-      overlay!.querySelector('.rail-step[data-step="tasks"] small')!.textContent = `${solved} / ${total}`;
-      overlay!.querySelector('.rail-step[data-step="tasks"]')!.classList.toggle("done", solved === total);
-    };
-    const showSolution = (open: boolean) =>
-      task.solution ? `<details ${open ? "open" : ""}><summary>${esc(t("ls_solution"))}</summary><div class="md">${md(task.solution)}</div></details>` : "";
-    const verdict = (ok: boolean) => {
-      res.innerHTML = `<div class="${ok ? "v-ok" : "v-bad"}">${ok ? "✔ " + esc(t("correct")) : "✘ " + esc(t("chk_wrong"))}</div>${!ok ? `<div class="muted">${esc(t("reference"))}: ${md(refText(task), true)}</div>` : ""}${showSolution(!ok)}`;
-      save(ok);
-    };
-    box.querySelector(".chk")!.addEventListener("click", () => {
-      if (task.kind === "number") {
-        const raw = box.querySelector<HTMLInputElement>("input")!.value;
-        const ok = numMatch(raw, task.answer, task.tolerance);
-        if (ok === null) return box.querySelector<HTMLInputElement>("input")!.focus();
-        verdict(ok);
-      } else if (task.kind === "choice") {
-        if (choice === null) return;
-        verdict(choice === Number(task.answer));
-      } else {
-        // Открытая: показываем эталон и решение, человек сам отмечает.
-        res.innerHTML = `<div class="muted">${esc(t("reference"))}:</div><div class="md">${md(String(task.answer))}</div>${showSolution(true)}
-          <div class="task-act"><span class="muted">${esc(t("chk_self"))}</span><span class="spacer"></span><button class="btn self-no">✘ ${esc(t("chk_wrong"))}</button><button class="btn primary self-yes">✔ ${esc(t("correct"))}</button></div>`;
-        res.querySelector(".self-yes")!.addEventListener("click", () => { save(true); res.querySelector(".task-act")!.remove(); });
-        res.querySelector(".self-no")!.addEventListener("click", () => { save(false); res.querySelector(".task-act")!.remove(); });
-      }
-    });
-    box.querySelector("input")?.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") box.querySelector<HTMLButtonElement>(".chk")!.click();
+      refresh(task, box);
     });
   });
 }
 
-function input(x: Task) {
+type Item = { kind: "number" | "choice" | "open"; options?: string[]; answer: string | number; tolerance?: number; hint?: string; solution?: string };
+
+function itemUI(x: Item) {
+  return `<div class="task-in">${input(x)}</div>
+    <div class="task-act">
+      ${x.hint ? `<button class="btn ghost hint-b">💡 ${esc(t("ls_hint"))}</button>` : ""}
+      <span class="spacer"></span>
+      <button class="btn primary chk">${esc(x.kind === "open" ? t("ls_show_solution") : t("chk_check"))}</button>
+    </div>
+    ${x.hint ? `<div class="hint-box md" hidden>${md(x.hint)}</div>` : ""}
+    <div class="task-res"></div>`;
+}
+
+/** Ввод, проверка, подсказка и решение для задачи или шага задачи. Только свои элементы (:scope >). */
+function wireItem(box: HTMLElement, x: Item, done: (ok: boolean) => void) {
+  const own = <T extends Element>(sel: string) => box.querySelector<T>(`:scope > ${sel}`);
+  const res = own<HTMLElement>(".task-res")!;
+  own(".task-act")!.querySelector(".hint-b")?.addEventListener("click", () => {
+    const h = own<HTMLElement>(".hint-box")!;
+    h.hidden = !h.hidden;
+  });
+  let choice: number | null = null;
+  const inBox = own<HTMLElement>(".task-in")!;
+  inBox.querySelectorAll<HTMLButtonElement>(".opt-btn").forEach((b) => b.addEventListener("click", () => {
+    choice = Number(b.dataset.i);
+    inBox.querySelectorAll(".opt-btn").forEach((o) => o.classList.toggle("picked", o === b));
+  }));
+  const sol = (open: boolean) => (x.solution ? `<details ${open ? "open" : ""}><summary>${esc(t("ls_solution"))}</summary><div class="md">${md(x.solution)}</div></details>` : "");
+  const verdict = (ok: boolean) => {
+    res.innerHTML = `<div class="${ok ? "v-ok" : "v-bad"}">${ok ? "✔ " + esc(t("correct")) : "✘ " + esc(t("chk_wrong"))}</div>${!ok ? `<div class="muted">${esc(t("reference"))}: ${md(refText(x), true)}</div>` : ""}${sol(!ok)}`;
+    done(ok);
+  };
+  const chk = own(".task-act")!.querySelector<HTMLButtonElement>(".chk")!;
+  chk.addEventListener("click", () => {
+    if (x.kind === "number") {
+      const el = inBox.querySelector<HTMLInputElement>("input")!;
+      const ok = numMatch(el.value, x.answer, x.tolerance);
+      if (ok === null) return el.focus();
+      verdict(ok);
+    } else if (x.kind === "choice") {
+      if (choice === null) return;
+      verdict(choice === Number(x.answer));
+    } else {
+      res.innerHTML = `<div class="muted">${esc(t("reference"))}:</div><div class="md">${md(String(x.answer))}</div>${sol(true)}
+        <div class="task-act"><span class="muted">${esc(t("chk_self"))}</span><span class="spacer"></span><button class="btn self-no">✘ ${esc(t("chk_wrong"))}</button><button class="btn primary self-yes">✔ ${esc(t("correct"))}</button></div>`;
+      res.querySelector(".self-yes")!.addEventListener("click", () => { done(true); res.querySelector(".task-act")!.remove(); });
+      res.querySelector(".self-no")!.addEventListener("click", () => { done(false); res.querySelector(".task-act")!.remove(); });
+    }
+  });
+  inBox.querySelector("input")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") chk.click();
+  });
+}
+
+function input(x: Item) {
   if (x.kind === "number") return `<input class="num-in" inputmode="decimal" placeholder="${esc(t("ls_your_answer"))}">`;
   if (x.kind === "choice") return (x.options ?? []).map((o, j) => `<button class="opt-btn" data-i="${j}"><kbd>${j + 1}</kbd><span>${md(o, true)}</span></button>`).join("");
   return `<textarea rows="3" placeholder="${esc(t("ls_your_answer"))}"></textarea>`;
 }
 
-const refText = (x: Task) => String(x.kind === "choice" ? x.options?.[Number(x.answer)] ?? "" : x.answer);
-
-/**
- * Все разумные прочтения числа: «1.800» — и 1800 (немецкие тысячи), и 1.8;
- * «1,5» — 1.5; «8 %» — и 8, и 0.08. Ответ засчитывается, если совпало любое.
- */
-export function nums(raw: string): number[] {
-  const s = raw.trim().replace(/[\s\u00a0']/g, "").replace(/−/g, "-");
-  const m = s.match(/-?[\d.,]+(e-?\d+)?/i);
-  if (!m) return [];
-  const t = m[0];
-  const out = new Set<number>();
-  const add = (x: string) => {
-    const v = parseFloat(x);
-    if (Number.isFinite(v)) out.add(v);
-  };
-  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) add(t.replace(/\./g, "").replace(",", ".")); // 1.800 / 1.800,50
-  if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) add(t.replace(/,/g, "")); // 1,800 / 1,800.50
-  if (/^-?\d+(,\d+)?$/.test(t)) add(t.replace(",", ".")); // 1,5
-  if (/^-?\d*\.?\d+(e-?\d+)?$/i.test(t)) add(t); // 1.5
-  if (!out.size) add(t.replace(/\.(?=.*[.,])/g, "").replace(",", "."));
-  if (/%/.test(s)) for (const v of [...out]) out.add(v / 100);
-  return [...out];
-}
-
-function numMatch(raw: string, answer: string | number, tol?: number): boolean | null {
-  const got = nums(raw);
-  if (!got.length) return null;
-  const want = typeof answer === "number" ? [answer] : nums(String(answer));
-  return want.some((w) => got.some((g) => Math.abs(g - w) <= (tol ?? Math.max(0.01, Math.abs(w) * 1e-3))));
-}
+const refText = (x: Item) => String(x.kind === "choice" ? x.options?.[Number(x.answer)] ?? "" : x.answer);
 
 function testStep(app: App, n: KNode, sec: HTMLElement) {
   const v = app.vault;
@@ -288,9 +293,12 @@ function testStep(app: App, n: KNode, sec: HTMLElement) {
     return;
   }
   const mastered = isMastered(n);
+  const dr = v.drafts?.[test.id];
+  const got = dr ? Object.values(dr.answers).filter((x) => x.trim()).length : 0;
   sec.innerHTML = `<div class="ls-start">
       <p>${esc(mastered ? t("ls_test_again") : t("ls_test_intro"))}</p>
-      <button class="btn primary big go">${esc(mastered ? t("review") : t("ls_test_go"))}</button>
+      <p class="muted">${test.questions.length} ${esc(t("chk_questions"))} · ${esc(t("t_saved"))}</p>
+      <button class="btn primary big go">${esc(got ? `${t("ls_test_resume")} (${got} / ${test.questions.length})` : mastered ? t("review") : t("ls_test_go"))}</button>
     </div>`;
   sec.querySelector(".go")!.addEventListener("click", () => {
     openTest(app, test, { host: sec, onDone: (a) => afterTest(app, n, sec, a) });
@@ -344,7 +352,7 @@ function renderChapter(app: App, ch: KNode) {
 
   frame(app, ch, `
     <div class="ls-body single">
-      <main class="ls-main"><div class="ls-wrap">
+      <div class="ls-main"><div class="ls-wrap">
         <div class="ls-title">
           <div class="muted small">${esc(t("ls_chapter"))}</div>
           <h1>${esc(ch.title)}</h1>
@@ -368,11 +376,11 @@ function renderChapter(app: App, ch: KNode) {
           <div class="ch-row final ${ready ? "ready" : ""} ${next?.id === ch.id ? "next" : ""}">
             <span class="ch-dot">🏁</span>
             <span class="ch-t">${esc(t("chapter_test"))}<small>${test ? (ready || isMastered(ch) ? esc(t("ls_final_ready")) : `${esc(t("chapter_not_ready"))} (${doneN}/${topics.length})`) : esc(t("ls_no_test"))}</small></span>
-            ${test && (ready || isMastered(ch)) ? `<button class="btn primary ft">${esc(isMastered(ch) ? t("review") : t("ls_test_go"))}</button>` : ""}
+            ${test && (ready || isMastered(ch)) ? `<button class="btn primary ft">${esc(v.drafts?.[test.id] ? t("ls_test_resume") : isMastered(ch) ? t("review") : t("ls_test_go"))}</button>` : ""}
           </div>
         </div>
         <section class="ch-test"></section>
-      </div></main>
+      </div></div>
     </div>`);
 
   overlay!.querySelector(".ft")?.addEventListener("click", () => {

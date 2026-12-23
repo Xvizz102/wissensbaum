@@ -157,8 +157,12 @@ server.registerTool(
       minutes: z.number().optional().describe("Сколько минут займёт урок"),
       examples: z.array(z.object({ title: z.string().optional(), problem: z.string(), solution: z.string(), explanation: z.string().optional() })).optional().describe("Разобранные примеры (md, формулы $…$)"),
       tasks: z.array(z.object({
-        id: z.string(), kind: z.enum(["number", "choice", "open"]), prompt: z.string(), options: z.array(z.string()).optional(),
-        answer: z.union([z.string(), z.number()]), tolerance: z.number().optional(), hint: z.string().optional(), solution: z.string().optional(),
+        id: z.string(), kind: z.enum(["number", "choice", "open"]).optional(), prompt: z.string(), options: z.array(z.string()).optional(),
+        answer: z.union([z.string(), z.number()]).optional(), tolerance: z.number().optional(), hint: z.string().optional(), solution: z.string().optional(),
+        parts: z.array(z.object({
+          id: z.string(), kind: z.enum(["number", "choice", "open"]), prompt: z.string(), options: z.array(z.string()).optional(),
+          answer: z.union([z.string(), z.number()]), tolerance: z.number().optional(), hint: z.string().optional(), solution: z.string().optional(),
+        })).optional().describe("Многошаговая задача: prompt — общее условие, части по очереди"),
       })).optional().describe("Задачи для самостоятельного решения"),
     },
   },
@@ -212,9 +216,11 @@ const Question = z.object({
   id: z.string(),
   vector: z.enum(["recall", "apply", "find_error", "explain", "transfer"]),
   prompt: z.string(),
-  kind: z.enum(["open", "choice"]),
+  kind: z.enum(["open", "choice", "number"]),
   options: z.array(z.string()).optional(),
-  answer: z.union([z.string(), z.number()]).describe("choice: индекс верного; open: эталон"),
+  answer: z.union([z.string(), z.number()]).describe("choice: индекс верного; number: число; open: эталон"),
+  tolerance: z.number().optional(),
+  context: z.string().optional().describe("Общий кейс (md) над вопросом; одинаковый у цепочки вопросов"),
   rubric: z.string().optional(),
   targetNodeIds: z.array(z.string()),
 });

@@ -1,6 +1,10 @@
 type Dict = Record<string, string>;
 
 const ru: Dict = {
+  ls_steps: "шага", ls_full_solution: "Полное решение", ls_test_resume: "Продолжить контрольную",
+  t_chapter: "Итоговый тест главы", t_topic: "Контрольная по теме", t_threshold: "порог", t_pause: "Пауза", t_saved: "ответы сохраняются",
+  t_case: "Ситуация", t_unanswered: "без ответа", t_no_answer: "Нет ответа", t_yours: "Твой ответ", t_confirm: "Подтвердить",
+  t_mistakes: "Разбор ошибок", t_resumed: "Продолжаем с того места, где остановился", t_part: "Шаг",
   ls_back: "Карта", ls_prev: "Назад", ls_next_topic: "Следующая тема", ls_theory: "Теория", ls_examples: "Примеры", ls_tasks: "Задачи", ls_test: "Контрольная",
   ls_next: "Дальше", ls_min: "мин", ls_hours: "ч", ls_goals: "Что научишься", ls_locked: "Тема пока заперта. Сначала:",
   ls_empty: "Материала для этой темы ещё нет.", ls_empty_hint: "Его можно добавить через главный чат или агента.", ls_gen: "Сгенерировать урок через ИИ",
@@ -11,7 +15,7 @@ const ru: Dict = {
   ls_test_again: "Тема уже закрыта. Можно пройти контрольную ещё раз, чтобы освежить.", ls_test_go: "Начать контрольную",
   ls_win: "Тема закрыта!", ls_fail: "Пока не сдано", ls_retry: "Ещё раз", ls_chapter: "Глава", ls_learn: "учить", ls_final_ready: "Все темы закрыты — можно сдавать",
   continue: "Дальше", learn_next: "Учить дальше", all_done: "Всё пройдено",
-  chk_tab: "Проверка", chk_title: "Проверочные тесты", chk_sub: "Один тест на предмет, темы идут по порядку. Верно ответил на все вопросы темы — она закрывается и открывает следующие. Можно бросить в любой момент: отвеченное сохранится.",
+  chk_tab: "Проверка", chk_title: "Проверочные тесты", chk_sub: "Один большой тест на предмет, темы идут по порядку, на каждую несколько вопросов с разных сторон. Ответил на вопросы темы и верно хотя бы 80% — тема закрывается и открывает следующие. Можно бросить в любой момент: отвеченное сохранится.",
   chk_no_subjects: "Предметов пока нет. Сначала наполни карту через главный чат.", chk_topics: "тем закрыто", chk_questions: "вопросов",
   chk_answered: "отвечено", chk_right: "верно", chk_start: "Начать", chk_continue: "Продолжить", chk_done: "Пройден", chk_reset: "Заново",
   chk_reset_sure: "Точно? Ответы сотрутся", chk_no_test: "Проверочного теста пока нет", chk_ask_ai: "Попросить ИИ составить",
@@ -52,6 +56,9 @@ const ru: Dict = {
 };
 
 const de: Dict = {
+  ls_steps: "Schritte", ls_full_solution: "Komplette Lösung", ls_test_resume: "Test fortsetzen",
+  t_chapter: "Kapiteltest", t_topic: "Themen-Test", t_threshold: "Grenze", t_pause: "Pause", t_saved: "wird gespeichert", t_case: "Situation",
+  t_unanswered: "offen", t_no_answer: "Keine Antwort", t_yours: "Deine Antwort", t_confirm: "Bestätigen", t_mistakes: "Fehler", t_resumed: "Weiter, wo du warst", t_part: "Schritt",
   ls_back: "Karte", ls_prev: "Zurück", ls_next_topic: "Nächstes Thema", ls_theory: "Theorie", ls_examples: "Beispiele", ls_tasks: "Aufgaben", ls_test: "Test",
   ls_next: "Weiter", ls_min: "Min", ls_hours: "Std", ls_goals: "Das lernst du", ls_locked: "Gesperrt. Zuerst:", ls_empty: "Noch kein Material.", ls_empty_hint: "Über den Chat oder einen Agenten hinzufügen.",
   ls_gen: "Lektion mit KI erstellen", ls_example: "Beispiel", ls_solution: "Lösung", ls_why: "Warum", ls_tasks_hint: "Selbst lösen. Hinweis, dann Lösung.", ls_solved: "gelöst", ls_try_again: "nochmal",
@@ -94,6 +101,9 @@ const de: Dict = {
 };
 
 const en: Dict = {
+  ls_steps: "steps", ls_full_solution: "Full solution", ls_test_resume: "Resume test",
+  t_chapter: "Chapter test", t_topic: "Topic test", t_threshold: "pass", t_pause: "Pause", t_saved: "answers are saved", t_case: "Case",
+  t_unanswered: "unanswered", t_no_answer: "No answer", t_yours: "Your answer", t_confirm: "Confirm", t_mistakes: "Mistakes", t_resumed: "Resuming where you left off", t_part: "Step",
   ls_back: "Map", ls_prev: "Back", ls_next_topic: "Next topic", ls_theory: "Theory", ls_examples: "Examples", ls_tasks: "Practice", ls_test: "Test",
   ls_next: "Next", ls_min: "min", ls_hours: "h", ls_goals: "You'll learn", ls_locked: "Locked. First:", ls_empty: "No material yet.", ls_empty_hint: "Add it through the chat or an agent.",
   ls_gen: "Generate lesson with AI", ls_example: "Example", ls_solution: "Solution", ls_why: "Why", ls_tasks_hint: "Solve it yourself. Hint, then solution.", ls_solved: "solved", ls_try_again: "try again",
