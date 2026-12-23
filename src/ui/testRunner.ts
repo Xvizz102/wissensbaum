@@ -36,6 +36,7 @@ export function openTest(app: App, test: Test, opts: { host?: HTMLElement; onDon
   const close = () => {
     if (closed) return;
     closed = true;
+    clearInterval(tick);
     clearTimeout(saveT);
     app.persist();
     window.removeEventListener("keydown", onKey, true);
@@ -44,7 +45,23 @@ export function openTest(app: App, test: Test, opts: { host?: HTMLElement; onDon
   };
 
   const answered = () => qs.filter((q) => (draft.answers[q.id] ?? "").trim() !== "").length;
-  const label = test.scope === "chapter" ? t("t_chapter") : test.scope === "subject" ? t("chk_title") : t("t_topic");
+  const label = test.scope === "chapter" ? t("t_chapter") : test.scope === "subject" ? t("chk_title") : test.scope === "exam" ? t("ex_title") : t("t_topic");
+
+  // Часы для частей КР: идут, пока тест открыт; время сохраняется вместе с ответами.
+  const fmt = (sec: number) => `${Math.floor(sec / 3600)}:${String(Math.floor(sec / 60) % 60).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
+  const timerHTML = () => test.minutes ? `<span class="t-timer ${(draft.elapsed ?? 0) > test.minutes * 60 ? "over" : ""}">⏱ ${fmt(draft.elapsed ?? 0)} / ${fmt(test.minutes * 60)}</span>` : "";
+  let graded = false;
+  const tick = window.setInterval(() => {
+    if (closed || !document.body.contains(root)) return clearInterval(tick);
+    if (document.hidden || graded || !test.minutes) return;
+    draft.elapsed = (draft.elapsed ?? 0) + 1;
+    const el = root.querySelector(".t-timer");
+    if (el) {
+      el.textContent = `⏱ ${fmt(draft.elapsed)} / ${fmt(test.minutes * 60)}`;
+      el.classList.toggle("over", draft.elapsed > test.minutes * 60);
+    }
+    if (draft.elapsed % 15 === 0) save();
+  }, 1000);
 
   function shell(body: string) {
     const n = answered();
@@ -53,8 +70,9 @@ export function openTest(app: App, test: Test, opts: { host?: HTMLElement; onDon
         <header class="t-head">
           <div class="t-title">
             <div class="muted small">${esc(label)} · ${esc(t("t_threshold"))} ${Math.round(test.passThreshold * 100)}%</div>
-            ${opts.host ? "" : `<h2>${esc(node?.title ?? v.subjects.find((s) => s.id === test.nodeId)?.title)}</h2>`}
+            ${opts.host && test.scope !== "exam" ? "" : `<h2>${esc(node?.title ?? v.subjects.find((s) => s.id === test.nodeId)?.title)}</h2>`}
           </div>
+          ${timerHTML()}
           <button class="btn ghost t-close" title="Esc">${esc(opts.host ? t("t_pause") : "✕")}</button>
         </header>
         <div class="progress"><i style="width:${(n / qs.length) * 100}%"></i></div>
@@ -119,6 +137,7 @@ export function openTest(app: App, test: Test, opts: { host?: HTMLElement; onDon
 
   /* ── Проверка ── */
   async function grade() {
+    graded = true;
     const results: Attempt["results"] = [];
     const needSelf: Question[] = [];
     shell(`<div class="t-grading">${esc(t("grading"))}</div>`);
@@ -179,6 +198,7 @@ export function openTest(app: App, test: Test, opts: { host?: HTMLElement; onDon
   async function finish(results: Attempt["results"]) {
     const a = recordAttempt(v, app.settings, test, results);
     attempt = a;
+    const spent = draft.elapsed ?? 0;
     delete v.drafts![test.id];
     await app.persist();
     const wrong = results.filter((r) => !r.correct);
@@ -187,7 +207,7 @@ export function openTest(app: App, test: Test, opts: { host?: HTMLElement; onDon
       <div class="t-result ${a.passed ? "pass" : "fail"}">
         <div class="big-score">${Math.round(a.score * 100)}%</div>
         <b>${a.passed ? "★ " + esc(t("passed")) : esc(t("failed"))}</b>
-        <div class="muted">${results.length - wrong.length} / ${results.length} ${esc(t("chk_right"))}</div>
+        <div class="muted">${results.length - wrong.length} / ${results.length} ${esc(t("chk_right"))}${test.minutes ? ` · ⏱ ${fmt(spent)}` : ""}</div>
         ${weak.length ? `<div class="muted">${esc(t("weak_nodes"))}: ${weak.map(esc).join(", ")}</div>` : ""}
       </div>
       ${wrong.length ? `<h3>${esc(t("t_mistakes"))}</h3>${wrong.map((r) => {

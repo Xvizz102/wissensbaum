@@ -5,6 +5,7 @@ import type { NodeStatus, Vault } from "./types";
 import { statusOf } from "./progress";
 import { skillLayout, HUB } from "./skillLayout";
 import { nextSteps } from "./path";
+import { examGate, examStatus } from "./exam";
 import { Sky } from "./sky";
 import { Camera } from "./camera";
 
@@ -65,7 +66,9 @@ const STARS: StylesheetJson = [
     },
   },
   { selector: 'node[kind="chapter"]', style: { width: 46, height: 46, "border-width": 4, "font-size": 13, "font-weight": 600, color: "#e9edf6", "text-max-width": "160px", "text-margin-y": 8, "min-zoomed-font-size": 6 } },
-  { selector: 'node[kind="hub"]', style: { width: 90, height: 90, "border-width": 5, "border-color": "#e3c47a", "background-color": "#141922", label: "", "underlay-opacity": 0.25, "underlay-padding": 26, "underlay-color": "#e3c47a" } },
+  { selector: 'node[kind="hub"]', style: { width: 240, height: 240, "border-width": 10, "border-color": "#6b5a33", "background-color": "#141922", label: "data(title)", "text-valign": "center", "text-margin-y": 0, "font-size": 72, "font-weight": 800, color: "#8a7a55", "min-zoomed-font-size": 2, "underlay-opacity": 0.12, "underlay-padding": 50, "underlay-color": "#e3c47a" } },
+  { selector: 'node[kind="hub"][exam="available"]', style: { "border-color": "#e3c47a", color: "#f3e2b0", "underlay-opacity": 0.4 } },
+  { selector: 'node[kind="hub"][exam="mastered"]', style: { "border-color": "#f0d899", "background-color": "#d9b866", color: "#1b1606", "underlay-opacity": 0.55, "underlay-padding": 40 } },
   { selector: 'node[status="mastered"], node[status="rusty"]', style: { "underlay-opacity": 0.35, "underlay-padding": 7 } },
   { selector: 'node[status="mastered"][kind="chapter"]', style: { "underlay-padding": 14, "underlay-opacity": 0.45 } },
   { selector: 'node[status="locked"]', style: { color: "#6c7486", "border-style": "solid" } },
@@ -134,7 +137,7 @@ export class MapView {
     this.sky.enabled = mode === "stars";
     this.cy.autoungrabify(true); // звёзды не растаскиваются случайно при перемещении карты
     this.cy.on("tap", "node", (e) => e.target.id() !== HUB && this.onSelect(e.target.id()));
-    this.cy.on("tap", "node", (e) => e.target.id() !== HUB && this.onOpen(e.target.id()));
+    this.cy.on("tap", "node", (e) => this.onOpen(e.target.id()));
     this.cy.on("tap", (e) => e.target === this.cy && this.onSelect(null));
     this.cy.on("dbltap", (e) => {
       if (e.target === this.cy) this.zoomBy(1.6, e.renderedPosition);
@@ -232,7 +235,12 @@ export class MapView {
       });
     }
     if (lay) {
-      els.push({ group: "nodes", data: { id: HUB, kind: "hub", title: "", status: "mastered" } });
+      const es = examStatus(v);
+      const g = examGate(v);
+      els.push({ group: "nodes", data: {
+        id: HUB, kind: "hub", title: "КР", status: es === "none" ? "locked" : es, exam: es,
+        summary: es === "none" ? "Заданий КР пока нет" : es === "mastered" ? "КР сдана ★" : `Допуск: сдано ${g.done} из ${g.total} контрольных`,
+      } });
       for (const e of lay.path) {
         const a = e.from === HUB ? "mastered" : statuses.get(e.from);
         const b = statuses.get(e.to);
@@ -293,13 +301,14 @@ export class MapView {
     let timer = 0;
     this.cy.on("mouseover", "node", (e) => {
       const n = e.target;
-      if (n.id() === HUB) return;
       n.addClass("hover");
       clearTimeout(timer);
       timer = window.setTimeout(() => {
         const d = n.data();
         const st = d.status as NodeStatus;
-        tip.innerHTML = `<b>${escHtml(d.title)}</b><span class="s st-${st}">${STATUS_LABEL[st]}</span>${d.summary ? `<p>${escHtml(d.summary)}</p>` : ""}`;
+        tip.innerHTML = d.kind === "hub"
+          ? `<b>Итоговая КР по всем предметам</b><p>${escHtml(d.summary)}</p>`
+          : `<b>${escHtml(d.title)}</b><span class="s st-${st}">${STATUS_LABEL[st]}</span>${d.summary ? `<p>${escHtml(d.summary)}</p>` : ""}`;
         const p = n.renderedPosition();
         const w = container.clientWidth;
         tip.style.left = Math.min(p.x + 16, w - 270) + "px";

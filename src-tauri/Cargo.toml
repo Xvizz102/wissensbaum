@@ -1,6 +1,6 @@
 [package]
 name = "wissensbaum"
-version = "0.6.0"
+version = "0.7.0"
 description = "Карта знаний с деревом прокачки"
 edition = "2021"
 license = "MIT"

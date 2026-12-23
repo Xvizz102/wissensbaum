@@ -114,7 +114,9 @@ export interface Test {
   id: string;
   nodeId: string;
   /** subject — проверочный тест всего предмета (вкладка «Проверка»), nodeId = id предмета. */
-  scope: "topic" | "chapter" | "subject";
+  scope: "topic" | "chapter" | "subject" | "exam";
+  /** Для частей КР: сколько минут отведено. */
+  minutes?: number;
   passThreshold: number; // 0..1
   questions: Question[];
 }
@@ -154,6 +156,8 @@ export interface Vault {
 export interface TestDraft {
   answers: Record<string, string>;
   idx: number;
+  /** Сколько секунд уже ушло (для частей КР с лимитом времени). */
+  elapsed?: number;
   updatedAt: string;
 }
 

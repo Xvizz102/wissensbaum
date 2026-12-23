@@ -10,6 +10,8 @@ import { complete, extractJson } from "../ai/providers";
 import { SYSTEM_PROMPT, buildUserTurn } from "../ai/prompts";
 import { applyOps } from "../store";
 import type { Attempt, KNode, Op, Task } from "../types";
+import { HUB } from "../skillLayout";
+import { examGate, examParts, partState, examStatus } from "../exam";
 
 // Урок и глава на весь экран. Всё по порядку: зачем → теория → примеры → задачи → контрольная.
 // Никаких поисков: открыл, прошёл шаги, закрыл.
@@ -35,9 +37,7 @@ export function closeLesson(app?: App) {
 }
 
 /** Открыть узел: тема → урок, глава → обзор главы. */
-export function openNode(app: App, id: string, step?: Step) {
-  const n = app.vault.nodes.find((x) => x.id === id);
-  if (!n) return;
+function ensureOverlay(app: App) {
   if (!overlay) {
     overlay = document.createElement("div");
     overlay.className = "lesson";
@@ -50,6 +50,13 @@ export function openNode(app: App, id: string, step?: Step) {
     };
     window.addEventListener("keydown", onKey, true);
   }
+}
+
+export function openNode(app: App, id: string, step?: Step) {
+  if (id === HUB) return openExam(app);
+  const n = app.vault.nodes.find((x) => x.id === id);
+  if (!n) return;
+  ensureOverlay(app);
   app.selected = n.id;
   if (n.kind === "chapter") renderChapter(app, n);
   else renderLesson(app, n, step);
@@ -389,4 +396,57 @@ function renderChapter(app: App, ch: KNode) {
     openTest(app, test!, { host, onDone: () => renderChapter(app, ch) });
     host.scrollIntoView({ behavior: "smooth" });
   });
+}
+
+/* ───────────────────────── Итоговая КР ───────────────────────── */
+
+export function openExam(app: App) {
+  ensureOverlay(app);
+  const v = app.vault;
+  const parts = examParts(v);
+  const gate = examGate(v);
+  const st = examStatus(v);
+  const totalMin = parts.reduce((x, p) => x + (p.minutes ?? 0), 0);
+  const passedN = parts.filter((p) => partState(v, p).passed).length;
+  const hrs = (m: number) => (m >= 60 ? `${Math.round((m / 60) * 10) / 10} ${t("ls_hours")}` : `${m} ${t("ls_min")}`);
+  overlay!.style.setProperty("--c", "#e3c47a");
+  overlay!.innerHTML = `
+    <header class="ls-top">
+      <button class="btn ghost ls-close" title="Esc">← ${esc(t("ls_back"))}</button>
+      <div class="crumbs"><span>${esc(t("ex_title"))}</span></div>
+    </header>
+    <div class="ls-body single"><div class="ls-main"><div class="ls-wrap ex-wrap">
+      <div class="ex-hero ${st}">
+        <div class="ex-emblem">${st === "mastered" ? "★" : st === "locked" ? "🔒" : "⚔"}</div>
+        <h1>${esc(t("ex_title"))}</h1>
+        <p class="muted">${parts.length} ${esc(t("ex_parts"))}${totalMin ? ` · ≈ ${hrs(totalMin)}` : ""}${parts.length ? ` · ${esc(t("ex_passed"))} ${passedN} / ${parts.length}` : ""}</p>
+      </div>
+      ${!parts.length ? `<div class="ls-empty"><p>${esc(t("ex_none"))}</p></div>` : ""}
+      ${parts.length && !gate.open && st !== "mastered" ? `
+        <div class="ex-gate">
+          <h3>${esc(t("ex_gate"))}</h3>
+          <div class="bar"><i style="width:${gate.total ? (gate.done / gate.total) * 100 : 0}%"></i></div>
+          <p class="muted">${esc(t("ex_gate_n"))}: ${gate.done} / ${gate.total}</p>
+          <div class="ex-subj">${gate.bySubject.map((x) => `<div class="ex-srow ${x.done === x.total ? "ok" : ""}" style="--sc:${esc(x.subject.color)}">
+            <span>${esc(x.subject.title)}</span><span class="bar sm"><i style="width:${(x.done / x.total) * 100}%"></i></span><span class="muted small">${x.done}/${x.total}</span></div>`).join("")}</div>
+        </div>` : ""}
+      <div class="ex-parts">${parts.map((p, i) => {
+        const subj = v.subjects.find((x) => x.id === p.nodeId);
+        const ps = partState(v, p);
+        const can = gate.open || st === "mastered";
+        return `<div class="ex-part ${ps.passed ? "ok" : ""}" style="--sc:${esc(subj?.color ?? "#888")}">
+          <span class="ex-n">${ps.passed ? "★" : i + 1}</span>
+          <span class="ex-pt"><b>${esc(subj?.title ?? p.nodeId)}</b><small>${p.questions.length} ${esc(t("chk_questions"))}${p.minutes ? ` · ${hrs(p.minutes)}` : ""}${ps.last ? ` · ${esc(t("ex_last"))} ${Math.round(ps.last.score * 100)}%` : ""}</small></span>
+          ${can ? `<button class="btn ${ps.passed ? "" : "primary"}" data-part="${esc(p.id)}">${esc(ps.inProgress ? `${t("ls_test_resume")} (${ps.got}/${p.questions.length})` : ps.passed ? t("review") : t("ex_start"))}</button>` : `<span class="muted small">🔒</span>`}
+        </div>`;
+      }).join("")}</div>
+      <section class="ch-test"></section>
+    </div></div></div>`;
+  overlay!.querySelector(".ls-close")!.addEventListener("click", () => closeLesson(app));
+  overlay!.querySelectorAll<HTMLElement>("[data-part]").forEach((b) => b.addEventListener("click", () => {
+    const test = parts.find((p) => p.id === b.dataset.part)!;
+    const host = overlay!.querySelector<HTMLElement>(".ch-test")!;
+    overlay!.querySelectorAll<HTMLElement>(".ex-gate, .ex-parts, .ex-hero").forEach((e) => (e.hidden = true));
+    openTest(app, test, { host, onDone: () => openExam(app) });
+  }));
 }

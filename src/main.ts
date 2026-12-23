@@ -120,8 +120,9 @@ async function boot() {
     },
   };
   if (app.subject && !vault.subjects.some((s) => s.id === app.subject)) app.subject = null;
-  map.onSelect = (id) => app.select(id);
+  map.onSelect = (id) => id !== "__hub" && app.select(id);
   map.onOpen = (id) => app.openNode(id);
+  if (import.meta.env.DEV) (window as unknown as { __map: MapView }).__map = map; // для автотестов
 
   function onSettings() {
     labels();

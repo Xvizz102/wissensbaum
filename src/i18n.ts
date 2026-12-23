@@ -1,6 +1,7 @@
 type Dict = Record<string, string>;
 
 const ru: Dict = {
+  ex_title: "Итоговая КР", ex_parts: "частей", ex_passed: "сдано", ex_none: "Заданий КР пока нет.", ex_gate: "Допуск к КР", ex_gate_n: "Сдано контрольных", ex_last: "последний раз", ex_start: "Начать часть", ex_hub_tip: "Итоговая КР по всем предметам",
   ls_steps: "шага", ls_full_solution: "Полное решение", ls_test_resume: "Продолжить контрольную",
   t_chapter: "Итоговый тест главы", t_topic: "Контрольная по теме", t_threshold: "порог", t_pause: "Пауза", t_saved: "ответы сохраняются",
   t_case: "Ситуация", t_unanswered: "без ответа", t_no_answer: "Нет ответа", t_yours: "Твой ответ", t_confirm: "Подтвердить",
@@ -56,6 +57,7 @@ const ru: Dict = {
 };
 
 const de: Dict = {
+  ex_title: "Abschlussprüfung", ex_parts: "Teile", ex_passed: "bestanden", ex_none: "Noch keine Prüfung.", ex_gate: "Zulassung", ex_gate_n: "Bestandene Tests", ex_last: "zuletzt", ex_start: "Teil starten", ex_hub_tip: "Abschlussprüfung über alle Fächer",
   ls_steps: "Schritte", ls_full_solution: "Komplette Lösung", ls_test_resume: "Test fortsetzen",
   t_chapter: "Kapiteltest", t_topic: "Themen-Test", t_threshold: "Grenze", t_pause: "Pause", t_saved: "wird gespeichert", t_case: "Situation",
   t_unanswered: "offen", t_no_answer: "Keine Antwort", t_yours: "Deine Antwort", t_confirm: "Bestätigen", t_mistakes: "Fehler", t_resumed: "Weiter, wo du warst", t_part: "Schritt",
@@ -101,6 +103,7 @@ const de: Dict = {
 };
 
 const en: Dict = {
+  ex_title: "Final exam", ex_parts: "parts", ex_passed: "passed", ex_none: "No exam yet.", ex_gate: "Admission", ex_gate_n: "Tests passed", ex_last: "last", ex_start: "Start part", ex_hub_tip: "Final exam across all subjects",
   ls_steps: "steps", ls_full_solution: "Full solution", ls_test_resume: "Resume test",
   t_chapter: "Chapter test", t_topic: "Topic test", t_threshold: "pass", t_pause: "Pause", t_saved: "answers are saved", t_case: "Case",
   t_unanswered: "unanswered", t_no_answer: "No answer", t_yours: "Your answer", t_confirm: "Confirm", t_mistakes: "Mistakes", t_resumed: "Resuming where you left off", t_part: "Step",
