@@ -30,6 +30,9 @@ function overview(root: HTMLElement, app: App) {
     root.innerHTML = `<div class="check-empty">${esc(t("chk_no_subjects"))}</div>`;
     return;
   }
+  // Выделен один предмет: начатый, а если таких нет — первый непройденный. Пятнадцать одинаковых ярких кнопок не подсказывают, с чего начать.
+  const open = v.subjects.filter((s) => { const p = placementTest(v, s.id); return p && nextQuestion(v, p); });
+  const lead = (open.find((s) => placementSummary(v, s.id).answered > 0) ?? open[0])?.id;
   root.innerHTML = `
     <div class="check-head"><h2>${esc(t("chk_title"))}</h2><p class="muted">${esc(t("chk_sub"))}</p></div>
     <div class="check-grid">${v.subjects.map((s) => {
@@ -43,7 +46,7 @@ function overview(root: HTMLElement, app: App) {
         ${sm.test
           ? `<div class="muted small">${sm.total} ${esc(t("chk_questions"))}${started ? ` · ${esc(t("chk_answered"))} ${sm.answered}, ${esc(t("chk_right"))} ${sm.correct}` : ""}</div>
              <div class="cc-act">
-               <button class="btn ${done ? "" : "primary"}" data-run="${esc(s.id)}" ${done ? "disabled" : ""}>${esc(done ? t("chk_done") : started ? t("chk_continue") : t("chk_start"))}</button>
+               <button class="btn ${s.id === lead ? "primary" : ""}" data-run="${esc(s.id)}" ${done ? "disabled" : ""}>${esc(done ? t("chk_done") : started ? t("chk_continue") : t("chk_start"))}</button>
                ${started ? `<button class="btn ghost" data-reset="${esc(s.id)}">${esc(t("chk_reset"))}</button>` : ""}
              </div>`
           : `<div class="muted small">${esc(t("chk_no_test"))}</div>
@@ -199,7 +202,7 @@ function runView(root: HTMLElement, app: App, subjectId: string) {
     if (document.querySelector(".modal, .palette, .lesson")) return;
     const typing = (e.target as HTMLElement).closest("textarea, input");
     if (e.key === "Escape") { e.preventDefault(); stop(root, app); }
-    else if (e.key === "Enter" && !next.hidden) { e.preventDefault(); renderCheck(root, app); }
+    else if (e.key === "Enter" && !next.hidden && !(e.target as HTMLElement).closest(".stop")) { e.preventDefault(); renderCheck(root, app); }
     else if (!typing && /^[1-9]$/.test(e.key)) root.querySelector<HTMLButtonElement>(`.opt-btn[data-i="${Number(e.key) - 1}"]`)?.click();
   };
   window.addEventListener("keydown", onKey);

@@ -107,7 +107,7 @@ function renderLesson(app: App, n: KNode, want?: Step) {
         ${steps.map((s, i) => `<button class="rail-step ${s === step ? "on" : ""} ${done(s) ? "done" : ""}" data-step="${s}">
           <span class="num">${done(s) ? "✓" : i + 1}</span>
           <span><b>${STEP_ICON[s]} ${esc(t("ls_" + s))}</b>${s === "tasks" ? `<small>${solvedN} / ${n.tasks!.length}</small>` : s === "test" && test ? `<small>${test.questions.length} ${esc(t("chk_questions"))}</small>` : ""}</span>
-        </button>`).join("")}
+        </button>${s === step && s === "theory" ? `<div class="rail-toc"></div>` : ""}`).join("")}
       </nav>
       <div class="ls-main">
         <div class="ls-wrap">
@@ -131,6 +131,38 @@ function renderLesson(app: App, n: KNode, want?: Step) {
   else if (step === "tasks") tasks(app, n, sec);
   else testStep(app, n, sec);
   overlay!.querySelector(".ls-main")!.scrollTop = 0;
+  if (step === "theory") toc(overlay!);
+}
+
+/** Оглавление длинной теории в левой колонке: видно, где ты и сколько ещё. */
+function toc(root: HTMLElement) {
+  const box = root.querySelector<HTMLElement>(".rail-toc")!;
+  const main = root.querySelector<HTMLElement>(".ls-main")!;
+  const all = [...root.querySelectorAll<HTMLElement>(".ls-step .md h2")];
+  const heads = all.length ? all : [...root.querySelectorAll<HTMLElement>(".ls-step .md h3")];
+  if (heads.length < 2) return box.remove();
+  const items = heads.map((h) => {
+    const b = document.createElement("button");
+    b.className = "toc-i";
+    b.textContent = h.textContent;
+    b.addEventListener("click", () => h.scrollIntoView({ block: "start" }));
+    box.append(b);
+    return b;
+  });
+  const spy = () => {
+    const top = main.getBoundingClientRect().top + 120;
+    const atEnd = main.scrollTop > 0 && main.scrollTop + main.clientHeight >= main.scrollHeight - 4;
+    let on = atEnd ? heads.length - 1 : 0;
+    if (!atEnd) heads.forEach((h, i) => { if (h.getBoundingClientRect().top <= top) on = i; });
+    items.forEach((b, i) => {
+      b.classList.toggle("on", i === on);
+      b.classList.toggle("past", i < on);
+      if (i === on) b.setAttribute("aria-current", "true");
+      else b.removeAttribute("aria-current");
+    });
+  };
+  main.addEventListener("scroll", spy, { passive: true });
+  spy();
 }
 
 function theory(app: App, n: KNode, sec: HTMLElement) {
@@ -170,12 +202,12 @@ function theory(app: App, n: KNode, sec: HTMLElement) {
 
 function examples(n: KNode, sec: HTMLElement) {
   sec.innerHTML = (n.examples ?? []).map((x, i) => `
-    <div class="ex">
-      <div class="ex-h">${esc(t("ls_example"))} ${i + 1}${x.title ? ` · ${esc(x.title)}` : ""}</div>
+    <details class="ex" ${i === 0 ? "open" : ""}>
+      <summary class="ex-h"><span>${esc(t("ls_example"))} ${i + 1}</span>${x.title ? ` ${esc(x.title)}` : ""}</summary>
       <div class="md ex-problem">${md(x.problem)}</div>
       <div class="ex-sol"><div class="lbl">${esc(t("ls_solution"))}</div><div class="md">${md(x.solution)}</div></div>
       ${x.explanation ? `<div class="ex-why"><div class="lbl">💬 ${esc(t("ls_why"))}</div><div class="md">${md(x.explanation)}</div></div>` : ""}
-    </div>`).join("");
+    </details>`).join("");
 }
 
 function tasks(app: App, n: KNode, sec: HTMLElement) {

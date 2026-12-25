@@ -27,7 +27,7 @@ const TREE_ICON: Record<NodeStatus, string> = { locked: "🔒 ", available: "", 
 const SKILL_FILL = (st: NodeStatus, c: string) =>
   st === "mastered" ? "#d9b866" : st === "rusty" ? "#a8743f" : st === "weak" ? "#5a2a2e" : st === "locked" ? "#151a22" : mix(c, "#141922", 0.65);
 const SKILL_RING = (st: NodeStatus, c: string) =>
-  st === "mastered" ? "#f0d899" : st === "rusty" ? "#c9925c" : st === "weak" ? "#e8857f" : st === "locked" ? "#3a4252" : c;
+  st === "mastered" ? "#f0d899" : st === "rusty" ? "#c9925c" : st === "weak" ? "#e8857f" : st === "locked" ? "#566076" : c;
 
 const common: StylesheetJson = [
   { selector: "node:selected", style: { "border-width": 2, "border-color": "#dde3ee" } },
@@ -66,19 +66,24 @@ const STARS: StylesheetJson = [
       "min-zoomed-font-size": 9,
     },
   },
-  { selector: 'node[kind="chapter"]', style: { width: 46, height: 46, "border-width": 4, "font-size": 13, "font-weight": 600, color: "#e9edf6", "text-max-width": "160px", "text-margin-y": 8, "min-zoomed-font-size": 6 } },
+  { selector: 'node[kind="chapter"]', style: { width: 46, height: 46, "border-width": 4, "font-size": 13, "font-weight": 600, color: "#e9edf6", "text-max-width": "160px", "text-margin-y": 8, "min-zoomed-font-size": 9 } },
   { selector: 'node[kind="hub"]', style: { width: 240, height: 240, "border-width": 10, "border-color": "#6b5a33", "background-color": "#141922", label: "data(title)", "text-valign": "center", "text-margin-y": 0, "font-size": 72, "font-weight": 800, color: "#8a7a55", "min-zoomed-font-size": 2, "underlay-opacity": 0.12, "underlay-padding": 50, "underlay-color": "#e3c47a" } },
   { selector: 'node[kind="hub"][exam="available"]', style: { "border-color": "#e3c47a", color: "#f3e2b0", "underlay-opacity": 0.4 } },
   { selector: 'node[kind="hub"][exam="mastered"]', style: { "border-color": "#f0d899", "background-color": "#d9b866", color: "#1b1606", "underlay-opacity": 0.55, "underlay-padding": 40 } },
   { selector: 'node[status="mastered"], node[status="rusty"]', style: { "underlay-opacity": 0.35, "underlay-padding": 7 } },
   { selector: 'node[status="mastered"][kind="chapter"]', style: { "underlay-padding": 14, "underlay-opacity": 0.45 } },
-  { selector: 'node[status="locked"]', style: { color: "#6c7486", "border-style": "solid" } },
-  { selector: "node.next", style: { "border-color": "#e3c47a", "border-width": 4, "underlay-color": "#e3c47a", "underlay-opacity": 0.35, "underlay-padding": 12, color: "#f3e2b0", "font-weight": 700, "font-size": 12, "min-zoomed-font-size": 3, "z-index": 20 } },
+  { selector: 'node[status="locked"]', style: { color: "#8d96a9", "border-style": "solid" } },
+  // Следующая тема предмета: светлое кольцо в цвете предмета. Золотая залитая звезда значит «закрыто», поэтому путать их нельзя.
+  { selector: "node.next", style: { "border-width": 4, color: "#e9edf6", "font-weight": 700, "z-index": 20 } },
+  // Одна главная тема — та же, что на кнопке «Учить дальше».
+  { selector: "node.main", style: { width: 34, height: 34, "border-width": 5, "border-color": "#ffffff", "underlay-color": "#e3c47a", "underlay-opacity": 0.35, "underlay-padding": 12, color: "#f3e2b0", "font-size": 13, "min-zoomed-font-size": 9, "z-index": 30 } },
   { selector: "node.flash", style: { "underlay-color": "#e8857f", "underlay-opacity": 0.8, "underlay-padding": 20 } },
   { selector: "node.hover", style: { "underlay-opacity": 0.5, "underlay-padding": 12, "underlay-color": "data(ring)" } },
   { selector: "node[support]", style: { width: 13, height: 13, "border-width": 2, "font-size": 9, color: "#9aa3b5", "text-max-width": "90px", "border-style": "dashed", "min-zoomed-font-size": 11 } },
+  // На общем виде вспомогательные темы скрыты: там важны только главы и путь.
+  { selector: "node[support].far", style: { display: "none" } },
   { selector: 'edge[type="support"]', style: { width: 1.5, "line-color": "#6c7486", "line-style": "dashed", "line-dash-pattern": [3, 4], "curve-style": "straight", opacity: 0.8 } },
-  { selector: 'edge[type="path"]', style: { width: 3, "line-color": "#2c3342", "curve-style": "straight", "z-index": 1 } },
+  { selector: 'edge[type="path"]', style: { width: 3, "line-color": "#3b4558", "curve-style": "straight", "z-index": 1 } },
   { selector: 'edge[type="path"][state="open"]', style: { "line-color": "data(color)", opacity: 0.85, width: 3.5 } },
   { selector: 'edge[type="path"][state="lit"]', style: { "line-color": "#d9b866", width: 4.5, "z-index": 2 } },
   { selector: 'edge[type="path"][hub]', style: { width: 2.5, "line-style": "dashed", "line-dash-pattern": [2, 8] } },
@@ -115,6 +120,8 @@ export class MapView {
   sky: Sky;
   mode: MapMode;
   camera!: Camera;
+  /** Тема с кнопки «Учить дальше»: одна пульсирует на карте. */
+  mainNext: string | null = null;
   onSelect: (id: string | null) => void = () => {};
   /** Клик по узлу открывает урок / главу на весь экран. */
   onOpen: (id: string) => void = () => {};
@@ -158,6 +165,9 @@ export class MapView {
         localStorage.setItem(`wb.view.${this.mode}`, JSON.stringify({ z: this.cy.zoom(), x: p.x, y: p.y }));
       }, 400);
     });
+    this.cy.on("zoom", () => this.lod());
+    // Окно или панель изменили размер, а карта была вписана целиком — вписываем снова.
+    this.cy.on("resize", () => this.isFitted() && this.fit());
     this.keys();
     this.hoverLinks();
   }
@@ -228,7 +238,7 @@ export class MapView {
       const color = subj(n.subjectId)?.color ?? "#888";
       els.push({
         group: "nodes",
-        classes: next.has(n.id) ? "next" : "",
+        classes: n.id === this.mainNext ? "next main" : next.has(n.id) ? "next" : "",
         data: {
           id: n.id, title: n.title, summary: n.summary, ...(n.support ? { support: 1 } : {}), label: TREE_ICON[st] + n.title, kind: n.kind, status: st,
           fill: stars ? SKILL_FILL(st, color) : TREE_FILL[st], color,
@@ -237,7 +247,7 @@ export class MapView {
         },
       });
     }
-    if (lay) {
+    if (lay && nodes.length) {
       const es = examStatus(v);
       const g = examGate(v);
       els.push({ group: "nodes", data: {
@@ -262,7 +272,7 @@ export class MapView {
     for (const e of v.edges)
       if (ids.has(e.from) && ids.has(e.to)) els.push({ group: "edges", data: { id: e.id, source: e.from, target: e.to, type: e.type } });
 
-    const keepView = this.cy.nodes().length > 0 && this.cy.nodes().length === nodes.length;
+    const keepView = this.cy.nodes().length > 0 && this.cy.nodes().length === els.filter((e) => e.group === "nodes").length;
     const pan = this.cy.pan();
     const zoom = this.cy.zoom();
     this.cy.elements().remove();
@@ -281,8 +291,29 @@ export class MapView {
       this.cy.zoom(zoom);
       this.camera.syncZoom();
     } else this.fit();
+    this.level = "";
+    this.lod();
     if (selected) this.cy.$id(selected).select();
     this.sky.draw();
+  }
+
+  /**
+   * Подробность по масштабу: издалека названия глав остаются читаемыми (шрифт растёт
+   * навстречу зуму), а вспомогательные темы прячутся.
+   */
+  private level = "";
+  private lod() {
+    if (this.mode !== "stars") return;
+    const z = this.cy.zoom();
+    const size = Math.round(Math.min(60, Math.max(13, 12 / z)));
+    const far = z < 0.35;
+    const key = `${size}|${far}`;
+    if (key === this.level) return;
+    this.level = key;
+    this.cy.batch(() => {
+      this.cy.nodes('[kind="chapter"]').style({ "font-size": size, "text-max-width": `${size * 12}px` });
+      this.cy.nodes("[support]").toggleClass("far", far);
+    });
   }
 
   /** Вернуть вид с прошлого запуска (если карта не пустая). */
@@ -332,15 +363,25 @@ export class MapView {
     });
   }
 
+  private fitted = "";
+  private viewKey() {
+    const p = this.cy.pan();
+    return [this.cy.zoom() * 1000, p.x, p.y].map(Math.round).join();
+  }
+  private isFitted() {
+    return this.fitted !== "" && this.fitted === this.viewKey();
+  }
+
   fit(animate = false) {
     if (!this.cy.nodes().length) return;
     if (!animate) {
       this.cy.fit(undefined, 60);
+      this.fitted = this.viewKey();
       return this.camera.syncZoom();
     }
     this.camera.stop();
     this.cy.stop();
-    this.cy.animate({ fit: { eles: this.cy.elements(), padding: 60 } }, { duration: 550, easing: "ease-in-out-cubic", complete: () => this.camera.syncZoom() });
+    this.cy.animate({ fit: { eles: this.cy.elements(), padding: 60 } }, { duration: 550, easing: "ease-in-out-cubic", complete: () => { this.camera.syncZoom(); this.fitted = this.viewKey(); } });
   }
 
   focus(id: string) {

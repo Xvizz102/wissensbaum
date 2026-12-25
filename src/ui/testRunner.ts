@@ -235,6 +235,8 @@ export function openTest(app: App, test: Test, opts: { host?: HTMLElement; onDon
     if (e.key === "Escape" && !opts.host) {
       e.stopPropagation();
       close();
+    } else if (e.key === "Enter" && (e.target as HTMLElement).closest("a, summary, button:not(.opt-btn)")) {
+      return; // фокус на своей кнопке или ссылке: Enter нажимает её, а не «Дальше»
     } else if (e.key === "Enter" && !typing && !e.shiftKey) {
       const b = root.querySelector<HTMLButtonElement>(".next") ?? null;
       if (b) { e.preventDefault(); b.click(); }
