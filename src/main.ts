@@ -16,6 +16,7 @@ import { openPalette, openShortcuts } from "./ui/palette";
 import { renderWelcome } from "./ui/welcome";
 import { startUpdater } from "./updater";
 import { demoVault } from "./demo";
+import { startA11y } from "./a11y";
 
 const LS = {
   get: (k: string) => localStorage.getItem("wb." + k),
@@ -131,6 +132,7 @@ async function boot() {
   }
 
   function labels() {
+    document.documentElement.lang = app.settings.lang;
     root.querySelectorAll<HTMLElement>("[data-t]").forEach((e) => (e.textContent = t(e.dataset.t!)));
     root.querySelector(".zoom-ctl")?.setAttribute("title", t("nav_hint"));
     q(".mode").textContent = map.mode === "stars" ? t("tree_view") : t("star_view");
@@ -182,6 +184,7 @@ async function boot() {
     const chip = q(".review-chip");
     chip.hidden = rq === 0;
     chip.textContent = `⟳ ${t("review_today")}: ${rq}`;
+    map.mainNext = nx?.id ?? null;
     map.render(app.vault, app.subject, app.selected);
     renderWelcome(q(".welcome-slot"), app);
     q(".legend").hidden = q(".map").hidden || app.vault.nodes.length === 0;
@@ -317,6 +320,7 @@ async function boot() {
 }
 
 startUpdater();
+startA11y();
 boot().catch((e) => {
   document.body.append(el("pre", "fatal", esc(String(e?.stack ?? e))));
 });

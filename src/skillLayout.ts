@@ -47,7 +47,7 @@ export function skillLayout(v: Vault, nodes: KNode[]): SkillLayout {
       const r = Math.max(115, n > 1 ? ((n - 1) * STEP) / arc : 115);
       // Кластер должен влезать в сектор предмета.
       const minRho = (r + 110) / Math.sin(half * 0.9);
-      rho = gi === 0 ? Math.max(1300, minRho) : Math.max(rho + GAP + r, minRho);
+      rho = gi === 0 ? Math.max(k > 1 ? 1300 : 900, minRho) : Math.max(rho + GAP + r, minRho);
       const c = { x: dir.x * rho, y: dir.y * rho };
       if (gi === 0) { const m = rho - r - 50; out.labels.push({ subjectId: s.id, x: dir.x * m, y: dir.y * m, angle: theta, r: m - 160 }); }
       const head = g.head?.id;

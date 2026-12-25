@@ -24,7 +24,7 @@ export function renderList(root: HTMLElement, app: App) {
               .filter((e) => e.type === "link" && (e.from === n.id || e.to === n.id))
               .map((e) => v.nodes.find((x) => x.id === (e.from === n.id ? e.to : e.from)))
               .filter((x) => x && x.subjectId !== n.subjectId);
-            return `<div class="li" data-go="${esc(n.id)}">
+            return `<div class="li ${n.kind === "chapter" ? "chap" : n.support ? "sup" : ""}" data-go="${esc(n.id)}">
               <span class="dot st-${st}"></span>
               <span class="${n.kind === "chapter" ? "ch" : ""}">${esc(n.title)}</span>
               <span class="muted">${t(st)}</span>

@@ -14,6 +14,8 @@ export class Sky {
   private dots: Dot[] = [];
   private nebulae: Nebula[] = [];
   private t = 0;
+  /** Просьба системы «меньше движения»: без мерцания и пульса. */
+  private still = matchMedia("(prefers-reduced-motion: reduce)");
 
   constructor(private canvas: HTMLCanvasElement, private cy: Core) {
     this.ctx = canvas.getContext("2d")!;
@@ -26,7 +28,7 @@ export class Sky {
     cy.on("viewport", () => this.request());
     // Мерцание — ~15 кадров/с и только когда окно видно.
     setInterval(() => {
-      if (document.hidden || !this.enabled) return;
+      if (document.hidden || !this.enabled || this.still.matches) return;
       this.t += 0.066;
       this.request();
     }, 66);
@@ -93,8 +95,12 @@ export class Sky {
       if (flip) a += Math.PI; // текст не вверх ногами
       let size = Math.min(30, Math.max(10, 24 * z));
       g.font = `700 ${size}px Inter, system-ui, sans-serif`;
-      const tw = g.measureText(n.title.toUpperCase()).width;
-      if (tw > len * 0.9) size = Math.max(7, (size * len * 0.9) / tw);
+      const width = (ls: string[]) => Math.max(...ls.map((l) => g.measureText(l).width));
+      let lines = [n.title.toUpperCase()];
+      // Длинное название — в две строки, чтобы не лезло через центр.
+      if (width(lines) > len * 0.9) lines = split(lines[0]);
+      const tw = width(lines);
+      if (tw > len * 0.9) size = (size * len * 0.9) / tw;
       g.save();
       g.translate(x, y);
       g.rotate(a);
@@ -103,13 +109,13 @@ export class Sky {
       g.textAlign = flip ? "left" : "right";
       g.textBaseline = "middle";
       g.fillStyle = hexA(n.color, 0.85);
-      g.fillText(n.title.toUpperCase(), 0, 0);
+      lines.forEach((l, i) => g.fillText(l, 0, (i - (lines.length - 1) / 2) * size * 1.1));
       g.restore();
     }
 
-    // «Учить дальше» пульсирует золотым ореолом — сразу видно, куда идти.
+    // Пульсирует только одна тема, та же, что на кнопке «Учить дальше».
     const pulse = 0.5 + 0.5 * Math.sin(this.t * 2.2);
-    this.cy.nodes(".next").forEach((node) => {
+    this.cy.nodes(".main").forEach((node) => {
       const p = node.renderedPosition();
       if (p.x < -80 || p.y < -80 || p.x > w + 80 || p.y > h + 80) return;
       const rr = Math.max(9, (node.data("kind") === "chapter" ? 60 : 36) * z) * (1 + 0.4 * pulse);
@@ -122,6 +128,14 @@ export class Sky {
       g.fill();
     });
   }
+}
+
+/** Разбить название на две строки у пробела или «/» ближе к середине. */
+function split(s: string): string[] {
+  let at = -1;
+  for (let i = 1; i < s.length - 1; i++)
+    if (/[\s/]/.test(s[i]) && (at < 0 || Math.abs(i - s.length / 2) < Math.abs(at - s.length / 2))) at = i;
+  return at < 0 ? [s] : [s.slice(0, at + 1).trim(), s.slice(at + 1).trim()];
 }
 
 function hexA(hex: string, a: number) {
