@@ -45,4 +45,5 @@ export function buildUserTurn(text: string, v: Vault, candidates: Candidate[]): 
   return `ТЕКУЩАЯ КАРТА:\n${mapDigest(v)}\n\nПРЕДЛОЖЕНИЯ-КАНДИДАТЫ НА СВЯЗИ (найдены по ключевым словам, проверь тип):\n${cand}\n\nСООБЩЕНИЕ / МАТЕРИАЛ:\n${text}`;
 }
 
-export const GRADE_PROMPT = `Ты проверяешь ответ студента на открытый вопрос. Сравни с эталоном и критериями. Будь строг к сути, снисходителен к формулировке и опечаткам. Ответь СТРОГО JSON: {"correct": true|false, "feedback": "1–2 предложения по-русски"}`;
+const LANG = { de: "по-немецки", ru: "по-русски", en: "по-английски" };
+export const gradePrompt = (lang: keyof typeof LANG) => `Ты проверяешь ответ студента на открытый вопрос. Сравни с эталоном и критериями. Будь строг к сути, снисходителен к формулировке и опечаткам. Ответь СТРОГО JSON: {"correct": true|false, "feedback": "1–2 предложения ${LANG[lang] ?? LANG.de}"}`;

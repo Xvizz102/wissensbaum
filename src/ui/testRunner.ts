@@ -3,7 +3,7 @@ import { closeModal, el, esc } from "../app";
 import { t } from "../i18n";
 import { recordAttempt } from "../progress";
 import { complete, extractJson } from "../ai/providers";
-import { GRADE_PROMPT } from "../ai/prompts";
+import { gradePrompt } from "../ai/prompts";
 import { md } from "../md";
 import { numMatch } from "../numbers";
 import type { Attempt, Question, Test, TestDraft } from "../types";
@@ -148,7 +148,7 @@ export function openTest(app: App, test: Test, opts: { host?: HTMLElement; onDon
       else if (q.kind === "number") results.push({ questionId: q.id, correct: !!numMatch(ans, q.answer, q.tolerance) });
       else if (app.settings.provider !== "none") {
         try {
-          const out = await complete(app.settings, GRADE_PROMPT, [
+          const out = await complete(app.settings, gradePrompt(app.settings.lang), [
             { role: "user", content: `${q.context ? `Кейс: ${q.context}\n` : ""}Вопрос: ${q.prompt}\nЭталон: ${q.answer}\nКритерии: ${q.rubric ?? "-"}\nОтвет студента: ${ans}` },
           ], 400);
           const j = extractJson<{ correct: boolean; feedback?: string }>(out);

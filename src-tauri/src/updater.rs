@@ -103,6 +103,10 @@ pub async fn download_update(pending: State<'_, Pending>) -> Result<bool, String
     let bytes = client()?.get(url).send().await.map_err(|e| e.to_string())?
         .error_for_status().map_err(|e| e.to_string())?
         .bytes().await.map_err(|e| e.to_string())?;
+    // Обрезанный файл не должен заменить рабочее приложение.
+    if asset["size"].as_u64().is_some_and(|s| s != bytes.len() as u64) {
+        return Err("файл скачался не полностью".into());
+    }
 
     let path = if let Some(cur) = appimage() {
         // Пишем рядом и атомарно подменяем: запущенная копия продолжит работать,

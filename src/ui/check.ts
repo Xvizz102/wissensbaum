@@ -2,7 +2,7 @@ import type { App } from "../app";
 import { esc } from "../app";
 import { t } from "../i18n";
 import { complete, extractJson } from "../ai/providers";
-import { GRADE_PROMPT } from "../ai/prompts";
+import { gradePrompt } from "../ai/prompts";
 import { statusOf } from "../progress";
 import {
   answerPlacement, nextQuestion, placementQuestions, placementState, placementSummary, placementTest, resetPlacement,
@@ -179,7 +179,7 @@ function runView(root: HTMLElement, app: App, subjectId: string) {
     if (app.settings.provider !== "none") {
       verdict.textContent = t("grading");
       try {
-        const out = await complete(app.settings, GRADE_PROMPT, [
+        const out = await complete(app.settings, gradePrompt(app.settings.lang), [
           { role: "user", content: `${q.context ? `Кейс: ${q.context}\n` : ""}Вопрос: ${q.prompt}\nЭталон: ${q.answer}\nКритерии: ${q.rubric ?? "-"}\nОтвет студента: ${ans}` },
         ], 400);
         const j = extractJson<{ correct: boolean; feedback?: string }>(out);

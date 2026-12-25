@@ -4,6 +4,8 @@ import { el, esc } from "./app";
 import { MapView, type MapMode } from "./graph";
 import { setLang, t } from "./i18n";
 import { loadSettings, loadVault, saveVault, vaultMtime } from "./store";
+import { dropStaleAnswers, merge3 } from "./sync";
+import { guardLinks } from "./links";
 import { stats, statusOf } from "./progress";
 import { renderChat } from "./ui/chat";
 import { renderPanel } from "./ui/panel";
@@ -25,7 +27,11 @@ const LS = {
 async function boot() {
   const settings = await loadSettings();
   setLang(settings.lang);
+  // Время берём до чтения: запись, попавшая между ними, не потеряется.
+  let lastWrite = await vaultMtime();
   const vault = await loadVault();
+  let base = JSON.stringify(vault);
+  guardLinks();
 
   const root = document.getElementById("app")!;
   root.innerHTML = `
@@ -63,8 +69,29 @@ async function boot() {
   const q = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
   const main = q("main");
   const map = new MapView(q(".map"), (LS.get("mode") as MapMode) || "stars");
-  let lastWrite = 0;
   let toastTimer = 0;
+
+  // Все обращения к файлу — по очереди.
+  let queue: Promise<unknown> = Promise.resolve();
+  const locked = <T>(job: () => Promise<T>): Promise<T> => {
+    const run = queue.then(job);
+    queue = run.catch(() => {});
+    return run;
+  };
+  /** Подмешать то, что записал другой (MCP). true — карта изменилась. */
+  async function pull() {
+    const m = await vaultMtime();
+    if (!m || m === lastWrite) return false;
+    const disk = await loadVault();
+    const next = JSON.stringify(disk);
+    const oldTests = structuredClone(app.vault.tests);
+    merge3(JSON.parse(base), app.vault, disk);
+    for (const x of app.vault.tests) dropStaleAnswers(app.vault, oldTests.find((o) => o.id === x.id), x);
+    base = next;
+    lastWrite = m;
+    app.undo = null; // откат после чужой правки стёр бы и её
+    return true;
+  }
 
   const app: App = {
     vault,
@@ -88,8 +115,17 @@ async function boot() {
       renderPanel(q(".panel"), app);
     },
     async persist() {
-      await saveVault(app.vault);
-      lastWrite = await vaultMtime();
+      try {
+        await locked(async () => {
+          await pull();
+          await saveVault(app.vault);
+          base = JSON.stringify(app.vault);
+          lastWrite = await vaultMtime();
+        });
+      } catch (e) {
+        app.toast(`⚠ ${(e as Error).message ?? e}`);
+        throw e;
+      }
     },
     toast(msg) {
       const tEl = q(".toast");
@@ -301,17 +337,21 @@ async function boot() {
   if (!hadView) setTimeout(() => map.fit(), 420); // после анимации панели
   const lastView = LS.get("view");
   if (lastView === "list" || lastView === "check") view(lastView); // вернуть масштаб и положение с прошлого запуска
-  lastWrite = await vaultMtime();
 
   // Если карту поменял внешний агент через MCP — перечитываем.
+  let broken = false;
   setInterval(async () => {
-    const m = await vaultMtime();
-    if (m && m !== lastWrite) {
-      lastWrite = m;
-      app.vault = await loadVault();
-      renderChat(q(".chat"), app);
+    try {
+      const chatLen = app.vault.chat.length;
+      if (!(await locked(pull))) return;
+      broken = false;
+      // Чат перерисовываем, только если он правда поменялся: иначе пропадёт набранный текст.
+      if (app.vault.chat.length !== chatLen) renderChat(q(".chat"), app);
       rerender();
       app.toast(t("reload_ext"));
+    } catch (e) {
+      if (!broken) app.toast(`⚠ ${(e as Error).message ?? e}`);
+      broken = true;
     }
   }, 2500);
 }

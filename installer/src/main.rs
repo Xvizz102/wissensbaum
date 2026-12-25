@@ -87,7 +87,7 @@ fn download(a: &Asset, to: &PathBuf) -> R<()> {
         f.write_all(&buf[..n])?;
         done += n as u64;
         if a.size > 0 {
-            let pct = done * 100 / a.size;
+            let pct = (done * 100 / a.size).min(100);
             let bar = "█".repeat((pct / 4) as usize) + &"░".repeat(25 - (pct / 4) as usize);
             print!("\r  {bar} {pct:>3}%");
             io::stdout().flush().ok();
@@ -95,6 +95,10 @@ fn download(a: &Asset, to: &PathBuf) -> R<()> {
     }
     println!();
     drop(f);
+    if a.size > 0 && done != a.size {
+        let _ = fs::remove_file(&tmp);
+        return Err("файл скачался не полностью, запусти ещё раз".into());
+    }
     fs::rename(tmp, to)?;
     Ok(())
 }

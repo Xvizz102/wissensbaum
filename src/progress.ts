@@ -15,10 +15,12 @@ export function isRusty(n: KNode, now = Date.now()): boolean {
 
 /** Пререквизиты узла: исходящие prereq-рёбра, ведущие В узел. */
 export function prereqsOf(v: Vault, id: string): KNode[] {
+  const target = v.nodes.find((n) => n.id === id);
   return v.edges
     .filter((e) => e.type === "prereq" && e.to === id)
     .map((e) => v.nodes.find((n) => n.id === e.from))
-    .filter((n): n is KNode => !!n);
+    // Вспомогательная тема по желанию: основную она не запирает.
+    .filter((n): n is KNode => !!n && (!n.support || !!target?.support));
 }
 
 export function childrenOf(v: Vault, id: string): KNode[] {

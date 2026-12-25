@@ -28,15 +28,23 @@ const VAULT = process.env.WISSENSBAUM_VAULT || defaultVault();
 
 const empty = () => ({ version: 1, subjects: [], nodes: [], edges: [], tests: [], attempts: [], chat: [] });
 function load() {
+  // Пустую карту отдаём, только если файла ещё нет. Иначе первая же запись стёрла бы всё.
+  let raw;
   try {
-    return { ...empty(), ...JSON.parse(fs.readFileSync(VAULT, "utf8")) };
-  } catch {
-    return empty();
+    raw = fs.readFileSync(VAULT, "utf8");
+  } catch (e) {
+    if (e.code === "ENOENT") return empty();
+    throw e;
+  }
+  try {
+    return { ...empty(), ...JSON.parse(raw.replace(/^\uFEFF/, "")) };
+  } catch (e) {
+    throw new Error(`Файл карты повреждён, ничего не меняю: ${VAULT} (${e.message})`);
   }
 }
 function save(v) {
   fs.mkdirSync(path.dirname(VAULT), { recursive: true });
-  const tmp = VAULT + ".tmp";
+  const tmp = VAULT + ".mcp.tmp"; // не общий с приложением
   fs.writeFileSync(tmp, JSON.stringify(v, null, 2));
   fs.renameSync(tmp, VAULT);
 }
@@ -147,6 +155,8 @@ server.registerTool(
       id: z.string(),
       subjectId: z.string(),
       parentId: z.string().optional(),
+      support: z.boolean().optional().describe("Вспомогательная тема: по желанию, ничего не запирает"),
+      supportFor: z.string().optional().describe("id основной темы для вспомогательной"),
       kind: z.enum(["chapter", "topic"]),
       title: z.string(),
       summary: z.string().optional(),
@@ -228,11 +238,12 @@ const Question = z.object({
 server.registerTool(
   "upsert_test",
   {
-    description: "Комплексный тест темы (scope=topic), итоговый тест главы (scope=chapter) или проверочный тест всего предмета (scope=subject, nodeId = id предмета, вопросы по порядку тем, у каждого targetNodeIds = одна тема).",
+    description: "Комплексный тест темы (scope=topic), итоговый тест главы (scope=chapter) или проверочный тест всего предмета (scope=subject, nodeId = id предмета, вопросы по порядку тем, у каждого targetNodeIds = одна тема) или часть итоговой КР (scope=exam, nodeId = id предмета).",
     inputSchema: {
       id: z.string(),
       nodeId: z.string(),
-      scope: z.enum(["topic", "chapter", "subject"]),
+      scope: z.enum(["topic", "chapter", "subject", "exam"]),
+      minutes: z.number().positive().optional().describe("Часть итоговой КР (scope=exam, nodeId = id предмета): лимит в минутах"),
       passThreshold: z.number().min(0).max(1).default(0.8),
       questions: z.array(Question).min(1),
     },
@@ -244,8 +255,19 @@ server.registerTool(
       const own = new Set(v.nodes.filter((n) => n.subjectId === test.nodeId).map((n) => n.id));
       const bad = test.questions.filter((q) => !q.targetNodeIds.length || q.targetNodeIds.some((id) => !own.has(id)));
       if (bad.length) return ok(`Вопросы ${bad.map((q) => q.id).join(", ")} ссылаются на темы не из этого предмета`);
+    } else if (test.scope === "exam") {
+      if (!v.subjects.find((s) => s.id === test.nodeId)) return ok(`Нет предмета ${test.nodeId}`);
     } else if (!v.nodes.find((n) => n.id === test.nodeId)) return ok(`Нет узла ${test.nodeId}`);
     const vectors = new Set(test.questions.map((q) => q.vector));
+    // Ответы на переписанные вопросы больше не действуют.
+    const old = v.tests.find((t) => t.id === test.id);
+    const sig = (q) => JSON.stringify([q.kind, q.prompt, q.options, q.answer]);
+    for (const q of old?.questions ?? []) {
+      const next = test.questions.find((x) => x.id === q.id);
+      if (next && sig(next) === sig(q)) continue;
+      delete v.drafts?.[test.id]?.answers[q.id];
+      if (test.scope === "subject") delete v.placement?.[test.nodeId]?.answers[q.id];
+    }
     v.tests = v.tests.filter((t) => t.id !== test.id);
     v.tests.push(test);
     save(v);
