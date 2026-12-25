@@ -1,5 +1,6 @@
 import { t } from "./i18n";
 import type { KEdge, Op, Settings, Vault } from "./types";
+import { dropStaleAnswers } from "./sync";
 
 // Работает и внутри Tauri (файлы на диске), и в обычном браузере (localStorage) —
 // так оболочку можно гонять через `npm run dev` без сборки Rust.
@@ -36,7 +37,7 @@ export async function loadVault(): Promise<Vault> {
   // Первый запуск — пустая карта. Её наполняет ИИ из главного чата.
   if (!raw) return emptyVault();
   try {
-    return { ...emptyVault(), ...JSON.parse(raw) };
+    return normalizeVault({ ...emptyVault(), ...JSON.parse(raw.replace(/^\uFEFF/, "")) });
   } catch (e) {
     // Не затираем испорченный файл пустой картой — пусть человек увидит ошибку.
     throw new Error(`${t("vault_broken")}: ${(e as Error).message}`);
@@ -47,6 +48,35 @@ export async function saveVault(v: Vault): Promise<void> {
   const raw = JSON.stringify(v, null, 2);
   if (isTauri()) await invoke("write_vault", { contents: raw });
   else localStorage.setItem("wb.vault", raw);
+}
+
+/**
+ * Карту пишут ИИ, MCP-агент и человек руками: добиваем пропущенные поля и не пускаем
+ * в разметку то, что должно быть числом или цветом.
+ */
+export function normalizeVault(v: Vault): Vault {
+  v.subjects.forEach((s, i) => {
+    if (!/^#[0-9a-f]{3,8}$/i.test(s.color ?? "")) s.color = pickColor(i);
+  });
+  for (const n of v.nodes) {
+    n.title = String(n.title ?? n.id);
+    n.summary ??= "";
+    n.content ??= "";
+    if (!Array.isArray(n.keywords)) n.keywords = [];
+    if (!Array.isArray(n.sources)) n.sources = [];
+    for (const k of ["minutes", "reviewIntervalDays"] as const) {
+      if (n[k] === undefined) continue;
+      if (Number.isFinite(Number(n[k]))) n[k] = Number(n[k]);
+      else delete n[k];
+    }
+  }
+  v.tests = v.tests.filter((x) => Array.isArray(x.questions) && x.questions.length);
+  for (const x of v.tests) {
+    x.passThreshold = Number(x.passThreshold) > 0 && Number(x.passThreshold) <= 1 ? Number(x.passThreshold) : 0.8;
+    if (x.minutes !== undefined) x.minutes = Number(x.minutes) || undefined;
+    for (const q of x.questions) if (!Array.isArray(q.targetNodeIds)) q.targetNodeIds = [];
+  }
+  return v;
 }
 
 /** Время изменения файла: если его поменял MCP-сервер, приложение перечитает карту. */
@@ -123,7 +153,7 @@ export function applyOps(v: Vault, ops: Op[]): string[] {
             content: o.content ?? "",
             keywords: o.keywords ?? [],
             sources: o.sources ?? [],
-            ...stripUndef({ goals: o.goals, minutes: o.minutes, examples: o.examples, tasks: o.tasks }),
+            ...stripUndef({ goals: o.goals, minutes: o.minutes, examples: o.examples, tasks: o.tasks, support: o.support, supportFor: o.supportFor }),
           });
           log.push(`+ ${o.kind === "chapter" ? t("kind_chapter") : t("kind_topic")} «${o.title}»`);
         }
@@ -146,6 +176,8 @@ export function applyOps(v: Vault, ops: Op[]): string[] {
         break;
       }
       case "upsert_test": {
+        if (!Array.isArray(o.test?.questions) || !o.test.questions.length) break;
+        dropStaleAnswers(v, v.tests.find((x) => x.id === o.test.id), o.test);
         v.tests = v.tests.filter((t) => t.id !== o.test.id);
         v.tests.push(o.test);
         log.push(`✎ ${t("test_word")} (${o.test.questions.length}) → ${o.test.nodeId}`);
@@ -153,6 +185,7 @@ export function applyOps(v: Vault, ops: Op[]): string[] {
       }
     }
   }
+  normalizeVault(v);
   return log;
 }
 

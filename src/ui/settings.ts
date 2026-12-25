@@ -108,6 +108,7 @@ export async function openSettings(app: App, onLang: () => void) {
     const g = (k: string) => String(f.get(k) ?? "").trim();
     return {
       lang: g("lang") as Settings["lang"],
+      langV: 2,
       provider: g("provider") as Settings["provider"],
       anthropic: { apiKey: g("a_key"), model: g("a_model") || "claude-sonnet-5-5" },
       openai: { apiKey: g("o_key"), model: g("o_model"), baseUrl: g("o_url") || "https://api.openai.com/v1" },

@@ -46,6 +46,7 @@ async function reportLastUpdate() {
 export function startUpdater() {
   if (!("__TAURI_INTERNALS__" in window)) return;
   let skipAuto = false;
+  let offered = ""; // эту версию уже скачали или показали
   setTimeout(async () => {
     try {
       skipAuto = !(await reportLastUpdate());
@@ -55,24 +56,28 @@ export function startUpdater() {
   }, 1500);
   const run = async () => {
     if (skipAuto) return; // не пытаться по кругу, если прошлый раз не вышло
+    let bar: HTMLElement | null = null;
     try {
       const info = await invoke<UpdateInfo>("check_update");
-      if (!info.available) return;
-      const bar = el("div", "update-bar");
+      if (!info.available || info.latest === offered) return;
+      bar = el("div", "update-bar");
       document.body.appendChild(bar);
       if (!info.self_update) {
         bar.innerHTML = `${esc(t("up_new", { l: info.latest, c: info.current }))} <button class="btn">${esc(t("up_open"))}</button> <button class="btn ghost x">✕</button>`;
         bar.querySelector(".btn")!.addEventListener("click", () => invoke("open_url", { url: info.url }));
-        bar.querySelector(".x")!.addEventListener("click", () => bar.remove());
+        bar.querySelector(".x")!.addEventListener("click", () => bar!.remove());
+        offered = info.latest;
         return;
       }
       bar.textContent = t("up_dl", { l: info.latest });
       const ok = await invoke<boolean>("download_update");
       if (!ok) return bar.remove();
+      offered = info.latest;
       bar.innerHTML = `${esc(t("up_ready", { l: info.latest }))} <button class="btn primary">${esc(t("up_restart"))}</button> <button class="btn ghost x">✕</button>`;
       bar.querySelector(".primary")!.addEventListener("click", () => invoke("restart_to_update"));
-      bar.querySelector(".x")!.addEventListener("click", () => bar.remove());
+      bar.querySelector(".x")!.addEventListener("click", () => bar!.remove());
     } catch (e) {
+      bar?.remove(); // не оставлять вечное «скачиваю»
       console.warn("update check failed", e); // нет сети — молча пробуем позже
     }
   };

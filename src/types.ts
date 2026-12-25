@@ -204,6 +204,8 @@ export type Op =
       minutes?: number;
       examples?: Example[];
       tasks?: Task[];
+      support?: boolean;
+      supportFor?: string;
     }
   | { op: "add_edge"; from: string; to: string; type: EdgeType; evidence?: string; keyword?: string }
   | { op: "remove_edge"; from: string; to: string }

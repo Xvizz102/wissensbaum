@@ -6,7 +6,17 @@ import { applyOps } from "../store";
 import { findCandidates } from "../ai/keywords";
 import { SYSTEM_PROMPT, buildUserTurn } from "../ai/prompts";
 import { complete, extractJson, type ChatTurn } from "../ai/providers";
-import type { Op } from "../types";
+import type { Op, Vault } from "../types";
+import { clean } from "../md";
+
+/** Откат правок ИИ возвращает только материал. Пройденное после них (тесты, задачи, ответы) остаётся. */
+export function undoContent(now: Vault, before: Vault): Vault {
+  const nodes = before.nodes.map((n) => {
+    const cur = now.nodes.find((x) => x.id === n.id);
+    return cur ? { ...n, masteredAt: cur.masteredAt, reviewIntervalDays: cur.reviewIntervalDays, weak: cur.weak } : n;
+  });
+  return { ...now, subjects: before.subjects, nodes, edges: before.edges, tests: before.tests };
+}
 
 /** Главный чат: сюда скармливаются материалы, ИИ возвращает операции над картой. */
 export function renderChat(root: HTMLElement, app: App) {
@@ -35,15 +45,14 @@ export function renderChat(root: HTMLElement, app: App) {
     const msgs = app.vault.chat.filter((m) => m.role !== "system");
     log.innerHTML = msgs
       .map((m, i) => {
-        const body = m.role === "assistant" ? marked.parse(m.content) : esc(m.content).replace(/\n/g, "<br>");
+        const body = m.role === "assistant" ? clean(marked.parse(m.content) as string) : esc(m.content).replace(/\n/g, "<br>");
         const undo = app.undo && i === msgs.length - 1 && m.role === "assistant" ? `<div class="undo"><button class="btn small ghost" data-undo>↶ ${esc(t("undo"))}</button></div>` : "";
         return `<div class="msg ${m.role}">${body}${undo}</div>`;
       })
       .join("");
     log.querySelector("[data-undo]")?.addEventListener("click", async () => {
       if (!app.undo) return;
-      const chat = app.vault.chat;
-      app.vault = { ...JSON.parse(app.undo.snapshot), chat };
+      app.vault = undoContent(app.vault, JSON.parse(app.undo.snapshot));
       app.undo = null;
       await app.persist();
       app.rerender();
